@@ -40,7 +40,7 @@ int obc_system(char* fmt, char* params, int nparams)
     ...
 ```
 
-The parameter travels from the ground text command straight into the shell: the command dispatcher extracts the string argument from the received telecommand packet and calls the handler with it as `params`. Nothing constrains the content, so `id`, `id > /tmp/pwned`, or any other shell text is accepted. Related commands in the same file share the pattern of building shell operations from unvalidated parameters (obc_rm removes files by an attacker-supplied name, obc_mkdir creates attacker-named directories).
+The parameter travels from the ground text command straight into the shell: the command dispatcher extracts the string argument from the received telecommand packet and calls the handler with it as `params`. Nothing constrains the content, so `id`, `id > /tmp/pwned`, or any other shell text is accepted.
 
 Semicolon-separated payloads are truncated by the communication layer (the telecommand text stops at `;`), but `$()` command-substitution and backquote forms bypass that truncation because they are contained within the single string parameter.
 
