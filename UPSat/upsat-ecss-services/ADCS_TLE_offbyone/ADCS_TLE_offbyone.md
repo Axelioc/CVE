@@ -32,7 +32,7 @@ The protocol unpack layer (`services/service_utilities.c:136-215`) performs seve
 
 ### PoC
 
-Environment: Ubuntu host with gcc and AddressSanitizer; the UPSat upsat-ecss-services source tree. The harness builds the real `platform/adcs/power_ctrl.c` and `services/function_management_service.c` together with stubs (companion files `stubs.c` and `include/` provide the FreeRTOS/HAL/sgp4 shims). Build inside the source tree so the relative include paths resolve.
+Environment: Ubuntu host with gcc and AddressSanitizer; the UPSat upsat-ecss-services source tree. The harness builds the real `platform/adcs/power_ctrl.c` and `services/function_management_service.c` together with stubs; the attached `poc/stubs.c` and the headers under `poc/include/` provide the FreeRTOS/HAL/sgp4 shims. Build inside the source tree so the relative include paths resolve.
 
 Build and run:
 
@@ -42,9 +42,9 @@ bash harness_p2/build_asan.sh          # expect BUILD_RC=0, outputs harness_p2/p
 ASAN_OPTIONS=detect_leaks=0 ./harness_p2/p2_asan
 ```
 
-`harness_p2/build_asan.sh` compiles `harness_p2/harness_main.c` and `harness_p2/stubs.c` together with the real target sources (`core/pkt_pool.c`, `services/service_utilities.c`, `services/function_management_service.c`, `platform/adcs/power_ctrl.c`) and creates the `ecss_services` include symlink the ADCS headers expect.
+`harness_p2/build_asan.sh`, attached as `poc/build_asan.sh`, compiles `harness_p2/harness_main.c` and `harness_p2/stubs.c` together with the real target sources (`core/pkt_pool.c`, `services/service_utilities.c`, `services/function_management_service.c`, `platform/adcs/power_ctrl.c`) and creates the `ecss_services` include symlink the ADCS headers expect.
 
-The harness main constructs a `SET_VAL` / `ADCS_TLE` telecommand whose payload fills the TLE buffer and calls the real handler path (`harness_main.c`):
+The harness main constructs a `SET_VAL` / `ADCS_TLE` telecommand whose payload fills the TLE buffer and calls the real handler path; the source is `harness_p2/harness_main.c`, attached as `poc/harness_main.c`:
 
 ```c
 #include <stdio.h>
