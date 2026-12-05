@@ -3,7 +3,7 @@
 - Vendor : Universidad de Chile, SPEL lab
 - Product : SUCHAI Flight Software v1
 - Version : 3.0.0.rc-2-25-g1c59222, commit 1c59222, branch feature/framework
-- Vulnerability Class : Arbitrary File Read (CWE-22)
+- Vulnerability Class : Improper Path Validation (CWE-22)
 
 ### Description
 
