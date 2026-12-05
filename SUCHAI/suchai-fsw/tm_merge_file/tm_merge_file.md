@@ -1,9 +1,9 @@
 ### Overview
 
-- Vendor : Universidad de Chile (SUCHAI project, SPEL lab)
-- Product : suchai-flight-software (SUCHAI Flight Software)
-- Version : 3.0.0.rc-2-25-g1c59222 (commit 1c59222, branch feature/framework)
-- Vulnerability Class : OS Command Injection (CWE-78) leading to Remote Code Execution (RCE) as root
+- Vendor : Universidad de Chile, SPEL lab
+- Product : SUCHAI Flight Software v1
+- Version : 3.0.0.rc-2-25-g1c59222, commit 1c59222, branch feature/framework
+- Vulnerability Class : OS Command Injection (CWE-78)
 
 ### Description
 
