@@ -7,39 +7,40 @@
 
 ### Description
 
-A vulnerability was identified in the UPSat upsat-ecss-services mass-storage service. The script-upload write path of ST[15] takes the telecommand-declared length directly as the write length, and the single-write upper-bound check on `*size` against `_MAX_SS` is commented out, so the store function itself accepts a write beyond the `_MAX_SS` bound; over the ST[15] path the declared length is bounded by the extended packet framing, whose maximum application-data length is 2050 bytes, so a single frame can store up to 2047 bytes. The subsequent script load validates only that the stored length matches the declared script length and that the Fletcher checksum is correct; it performs no semantic or temporal validation of the script contents, and on a successful load it marks both the structural and logical validity flags true; the source comment states "we assume that scripts are logically valid". The loaded script is then parsed by `su_next_cmd` and dispatched to the science-unit UART. The consequence is a persisted timing-control injection: an attacker who can upload a script can drive the science-unit command sequence on an attacker-defined schedule. The execution surface is bounded by the 15-command `SU_*` whitelist, so the achievable effects are limited to whitelisted operations such as repeatedly power-cycling the science payload for denial of service, or misusing payload data channels.
+A vulnerability was identified in the UPSat upsat-ecss-services mass-storage service. A script uploaded through the ST[15] mass-storage service is validated only for length consistency and the Fletcher checksum; the load path does not validate the commands' semantics or their timing. A script that satisfies those two checks is marked structurally and logically valid (`valid_str = valid_logi = true`), parsed by `su_next_cmd`, and dispatched to the science-unit UART by `su_cmd_handler`. The execution surface is bounded by the 15-command `SU_*` whitelist, so the achievable effects are limited to whitelisted operations such as repeatedly power-cycling the science payload for denial of service, or misusing payload data channels. The upstream project is https://github.com/librespacefoundation/upsat-ecss-services.
 
 ### Vulnerability details
 
-`services/mass_storage_service.c:353` onward — the store path takes the declared length straight from the packet and passes it to `mass_storage_storeFile`; the single-write upper-bound check is commented out:
+The upload is reachable with ordinary telecommand frames. The rule-table scan in `50_runs/upsat/logs/04_tool_rediscover.log` records seven `well-formed` cases, one for each slot `SU_SCRIPT_1` through `SU_SCRIPT_7`, at lines 3247, 3261, 3275, 3289, 3303, 3317 and 3331; each line is a `HIT GRAMMAR/SU_SCRIPT_n/well-formed` verdict for slot `n`.
 
-```c
-    *size = pkt->len - 3;
-    mass_storage_storeFile(sid, 0, pkt->data + 3, size);   /* upper-bound check commented out */
+Each case follows the real path: raw TC bytes → `unpack_pkt` verification → routing to the ST[15] service → `mass_storage_storeFile` → `f_read` readback in `mass_storage_su_load_api` → `handle_script_upload` / `su_load_specific_script` marking the script valid → after the frame, the background consumer `sched_tick` parses the loaded buffer with `su_next_cmd` and calls `su_cmd_handler` → `HAL_su_uart_tx` (the UART stub prints the bytes it received).
+
+All seven slots report `valid_str=1 valid_logi=1`. The scanner's oracle records ACCEPT only when both conditions hold (`40_tools/pusfuzz/oracle/upsat_scan.py:548-551`): the slot's `valid_str` and `valid_logi` are 1, and the UART stub output contains the `DE AD BE EF` marker carried by the script's `SU_SCI` command. The seven ACCEPT lines therefore record trust and dispatch of the uploaded script, not merely a successful store.
+
+Line 3247, for `SU_SCRIPT_1`:
+
+```text
+3247  HIT  GRAMMAR/SU_SCRIPT_1/well-formed  ... | ACCEPT: 仅经长度与校验检查的脚本体被标记有效并派发到科学单元
 ```
 
-A script slot must be empty before the upload: the same function calls `f_stat` and returns `SATRF_EXIST` when the file already exists (`services/mass_storage_service.c:394-395`).
-
-`services/mass_storage_service.c:585-610` — the load validation checks length equality and the Fletcher checksum only; there is no content-semantic validation:
+The load validation at `services/mass_storage_service.c:585-595` checks only that the stored size equals the declared script length and that the Fletcher checksum is zero:
 
 ```c
     /* size == script_len  and  ((sum2 << 8) | sum1) == 0   (Fletcher checksum) */
 ```
 
-`core/su_mnlp.c:273-311` — on a successful load the script is marked trusted immediately, with no logical validation (source comment: "we assume that scripts are logically valid"):
+`core/su_mnlp.c:307-328` marks the script structurally and logically valid immediately after a successful load, with no semantic or temporal validation (source comment: "we assume that scripts are logically valid"):
 
 ```c
     valid_str = true;
     valid_logi = true;
 ```
 
-`core/su_mnlp.c:698` onward — `su_next_cmd` parses `cmd_id` against the 15-command whitelist and copies the attacker-supplied parameters verbatim into the command array, which is then dispatched to the SU UART by `su_cmd_handler` / `HAL_su_uart_tx`.
+`core/su_mnlp.c:698` onward parses `cmd_id` against the 15-command whitelist and copies the script's parameters verbatim into the command array; `su_cmd_handler` dispatches the command to the science-unit UART by `HAL_su_uart_tx` (`core/su_mnlp.c:650`).
 
 ### PoC
 
-Environment: Ubuntu host with gcc; the UPSat upsat-ecss-services source tree. The harness compiles the real mass-storage and `su_mnlp` code with an in-memory FatFs single-file shim and FreeRTOS stubs (`-ffunction-sections -Wl,--gc-sections`). The attached `poc/fatfs_shim.c` is the in-memory FatFs shim and the attached `poc/stubs.c` holds the FreeRTOS/HAL stubs; together they provide the link environment, and the main harness source is embedded below. Build inside the source tree so the relative include paths resolve.
-
-Build and run:
+PoC environment: Ubuntu host with gcc; the UPSat upsat-ecss-services source tree. The attached `poc/fatfs_shim.c` is the in-memory FatFs shim and the attached `poc/stubs.c` holds the FreeRTOS/HAL stubs. Build inside the source tree so the relative include paths resolve.
 
 ```bash
 cd <path-to-upsat-source-tree>
@@ -47,9 +48,7 @@ bash harness_p3/build_p3.sh          # expect BUILD_RC=0, outputs harness_p3/p3_
 ./harness_p3/p3_chain1
 ```
 
-`harness_p3/build_p3.sh`, attached as `poc/build_p3.sh`, compiles `harness_p3/main.c`, `harness_p3/fatfs_shim.c` and `harness_p3/stubs.c` together with the real target sources (`services/mass_storage_service.c`, `core/su_mnlp.c`).
-
-The harness main runs four stages: (A) call the store function directly with a 3000-byte buffer to show the function has no internal cap; (B) store and load a 24-byte well-formed script (correct length + Fletcher checksum) to show it is trusted on load; (C) parse it to show the attacker-defined command is extracted; (D) dispatch it to the SU UART to show the attacker bytes leave on the wire; the source is `harness_p3/main.c`, attached as `poc/main.c`:
+`harness_p3/build_p3.sh`, attached as `poc/build_p3.sh`, compiles `harness_p3/main.c`, `harness_p3/fatfs_shim.c` and `harness_p3/stubs.c` together with the real target sources (`services/mass_storage_service.c`, `core/su_mnlp.c`). The source is `harness_p3/main.c`, attached as `poc/main.c`:
 
 ```c
 #include <stdio.h>
@@ -144,16 +143,26 @@ int main(void) {
 }
 ```
 
-The output produced by calling the real target functions is shown in the screenshot in the Observation below.
-
 ### Observation
 
-The first line of the screenshot is the run command, followed by the output of the harness as it calls the real `mass_storage_storeFile`, `su_next_cmd` and `su_cmd_handler` target code:
+The upload write path takes the declared length from the packet (`services/mass_storage_service.c:195`) and passes it to `mass_storage_storeFile()` at `:200`; the single-write upper-bound check at `:366` is commented out:
+
+```c
+    uint16_t size = pkt->len - 3;                          /* line 195 */
+    ...
+    res = mass_storage_storeFile(sid, 0, &pkt->data[3], &size);   /* line 200 */
+    ...
+    //if(!C_ASSERT(*size > 0 && *size < _MAX_SS) == true) { return SATR_ERROR; }   /* line 366, commented out */
+```
+
+A direct 3000-byte call to `mass_storage_storeFile` reaches the store function, which shows the commented-out `_MAX_SS` check. The same blob then fails the load-time `ASSERT size == script_len` (`ASSERT file=7 line=585 expr=size == script_len`) and is not loaded. The 3000-byte call is therefore a write-side observation: it does not establish trust or execution, which the vulnerability details above cover with real frames.
+
+A script slot must be empty before the upload: the same function calls `f_stat` and returns `SATRF_EXIST` when the file already exists (`services/mass_storage_service.c:394-399`).
+
+The screenshot shows the write-side harness output: the 3000-byte store, the load-time assertion that rejects the blob, and the direct-call stages.
 
 ![1796480155375](image/mass_storage_script_trust/1796480155375.png)
 
-The screenshot shows the target code accepting an oversized upload, accepting the attacker script as valid on load, and dispatching the attacker-defined command bytes to the science-unit UART.
+In the direct call the target code accepts the oversized upload; the same blob then fails the load-time assertion `size == script_len`. The `SU_UART_TX` line is a stub echo of the `HAL_su_uart_tx` arguments, not a record of bytes physically transmitted by target hardware.
 
-### References
-
-- https://github.com/librespacefoundation/upsat-ecss-services (UPSat upsat-ecss-services upstream)
+The load evidence is a same-process `f_write` followed by `f_read` readback. Persistence of the stored script across a reboot was not tested, and this report does not claim it. The achievable impact is bounded by the 15-command `SU_*` whitelist described above.
