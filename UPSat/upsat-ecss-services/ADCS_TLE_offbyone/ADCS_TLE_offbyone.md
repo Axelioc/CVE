@@ -7,7 +7,7 @@
 
 ### Description
 
-A vulnerability was identified in the UPSat upsat-ecss-services code. The affected function is `power_control_api()` of the file `platform/adcs/power_ctrl.c`. When the function-management service (ST[8]) receives a `SET_VAL` parameter targeting `ADCS_TLE`, it copies `TLE_SIZE` (145) bytes from the telecommand payload into a 145-byte stack array `tle_string`, but the copy loop is bounded by `i < TLE_SIZE + 1` instead of `i < TLE_SIZE`, so at `i == TLE_SIZE` it writes one byte past the end of the stack array. The service layer performs no length or range validation on the `SET_VAL` parameters before handing them to the handler. The defect is reachable with a single well-formed telecommand frame (application ADCS, service type ST[8], subtype PERFORM_FUNCTION, `data[0]=SET_VAL`, `data[1]=ADCS_TLE`) with no authentication or privilege required, since the implementation defines no task-specific access control. A one-byte stack overflow can corrupt an adjacent stack slot (compiler-layout dependent), leading to a crash or control-flow corruption; on flight software this is a high-risk memory-safety defect.
+A vulnerability was identified in the UPSat upsat-ecss-services code. The affected function is `power_control_api()` of the file `platform/adcs/power_ctrl.c`. When the function-management service (ST[8]) receives a `SET_VAL` parameter targeting `ADCS_TLE`, it copies the telecommand payload into a 145-byte stack array `tle_string` with a loop that starts at index 1 and runs while `i < TLE_SIZE + 1`; the loop performs 145 writes at indices 1–145, so the write at index `TLE_SIZE` lands one byte past the array, and index 0 keeps the zero written by the preceding `memset`. The service layer performs no length or range validation on the `SET_VAL` parameters before handing them to the handler. The defect is reachable with a single well-formed telecommand frame (application ADCS, service type ST[8], subtype PERFORM_FUNCTION, `data[0]=SET_VAL`, `data[1]=ADCS_TLE`) with no authentication or privilege required, since the implementation defines no task-specific access control. A one-byte stack overflow can corrupt an adjacent stack slot (compiler-layout dependent), leading to a crash or control-flow corruption; on flight software this is a high-risk memory-safety defect.
 
 ### Vulnerability details
 
@@ -15,6 +15,7 @@ A vulnerability was identified in the UPSat upsat-ecss-services code. The affect
 
 ```c
     uint8_t tle_string[TLE_SIZE];
+    memset(tle_string, 0, TLE_SIZE);
     for (uint8_t i = 1; i < TLE_SIZE + 1; i++) {
         tle_string[i] = state[i];
     }
