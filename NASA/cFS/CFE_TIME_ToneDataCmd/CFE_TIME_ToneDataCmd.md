@@ -7,7 +7,7 @@
 
 ### Description
 
-A vulnerability was identified in NASA cFE v7.0.2-rc1. The affected branch is the DATA_CMD branch of CFE_TIME_TaskPipe() of the file cfe/modules/time/fsw/src/cfe_time_dispatch.c. The branch passes the raw software bus message to CFE_TIME_ToneDataCmd() without any length check, while every TIME ground command is first validated by CFE_TIME_VerifyCmdLength(). Any frame delivered to message ID 0x1860 therefore reaches the handler, whatever its declared length. The handler casts the message to a 28-byte command structure and reads the full 20-byte payload, so a frame that declares only the 8-byte header makes the handler read the 20 bytes that follow the header in the uplink buffer. The attack is possible to be carried out remotely over the command uplink, which in the stock bundle is ci_lab on UDP port 1234. ci_lab forwards every received datagram to the software bus without filtering by message ID. Its only length check rejects a packet whose declared length exceeds the received datagram, so a 28-byte declaration passes. The CCSDS command checksum is not verified by default. A forged frame is a forged time-at-tone data message. TIME promotes new values into its active time reference only when a data message and a tone signal form a pair. In TIME client deployments, where each CPU keeps its clock aligned to a time server, a forged pair installs the attacker-supplied values: the attacker-chosen MET, STCF and leap seconds become the system time reference. In the sample configuration, where TIME runs as a server on an internal source, a forged pair does not install the payload values, but the out-of-bounds read still places the frame's own trailing bytes into the pending time values, and every forged frame is consumed in silence.
+A vulnerability was identified in NASA cFE v7.0.2-rc1. The affected branch is the DATA_CMD branch of CFE_TIME_TaskPipe() of the file cfe/modules/time/fsw/src/cfe_time_dispatch.c. The branch passes the raw software bus message to CFE_TIME_ToneDataCmd() without any length check, while every TIME ground command is first validated by CFE_TIME_VerifyCmdLength(). Any frame delivered to message ID 0x1860 therefore reaches the handler, whatever its declared length. The handler casts the message to a 28-byte command structure and reads the full 20-byte payload, so a frame that declares only the 8-byte header puts the entire payload read beyond the declared message. With the demonstration datagram of 16 bytes, the first eight payload bytes are its trailing wire bytes and the remaining 12 bytes lie beyond the datagram but inside the 768-byte ingress buffer. The attack is possible to be carried out remotely over the command uplink, which in the stock bundle is ci_lab on UDP port 1234. ci_lab forwards every received datagram to the software bus without filtering by message ID. Its only length check rejects a packet whose declared length exceeds the received datagram, so a 28-byte declaration passes. The CCSDS command checksum is not verified by default. A forged frame is a forged time-at-tone data message. TIME promotes new values into its active time reference only when a data message and a tone signal form a pair. In TIME client deployments, where each CPU keeps its clock aligned to a time server, a forged pair installs the attacker-supplied values: the attacker-chosen MET, STCF and leap seconds become the system time reference. In the sample configuration, where TIME runs as a server on an internal source, a forged pair does not install the payload values, but the out-of-bounds read still places the frame's own trailing bytes into the pending time values, and every forged frame is consumed in silence.
 
 ### Vulnerability details
 
@@ -115,11 +115,11 @@ def cmd(mid, payload):
 
 def data_payload(met):
     """CFE_TIME_ToneDataCmd payload: AtToneMET, AtToneSTCF,
-    AtToneLeapSeconds (int16), AtToneState (uint16) - 20 bytes."""
+    AtToneLeapSeconds (int16), AtToneState (int16) - 20 bytes."""
     return (
         struct.pack("<II", met, 0)
         + struct.pack("<II", 1000000, 0)
-        + struct.pack("<hH", 37, 0)
+        + struct.pack("<hh", 37, 0)
     )
 
 
