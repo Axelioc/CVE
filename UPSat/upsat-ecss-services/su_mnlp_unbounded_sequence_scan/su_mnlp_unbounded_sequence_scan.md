@@ -7,7 +7,7 @@
 
 ### Description
 
-A vulnerability was identified in the UPSat upsat-ecss-services science-unit scheduler. `su_goto_script_seq()` in `core/su_mnlp.c` searches the loaded script buffer for the end-of-time-table marker `SU_SCR_TT_EOT`, byte value 0x55, with a loop that has no upper bound, so it reads past the end of the 2048-byte `file_load_buf` when the marker is absent. A script uploaded through the ST[15] mass-storage service is checked only for length consistency and its Fletcher checksum; a script whose time table carries no end marker passes both checks, is marked structurally and logically valid, and is selected by the scheduler. On the next scheduling pass `serve_tt()` calls `su_goto_script_seq()`, which walks past the end of the buffer. A single telecommand frame triggers the fault: the AddressSanitizer build dies with `SEGV` on a read at `su_mnlp.c:568`, and the uninstrumented build crashes with a segmentation fault.
+A vulnerability was identified in the UPSat upsat-ecss-services science-unit scheduler. `su_goto_script_seq()` in `core/su_mnlp.c` searches the loaded script buffer for the end-of-time-table marker `SU_SCR_TT_EOT`, byte value 0x55, with a loop that has no upper bound, so it reads past the end of the 2048-byte `file_load_buf` when the marker is absent. A script uploaded through the ST[15] mass-storage service is checked only for length consistency and its Fletcher checksum; a script whose time table carries no end marker passes both checks and is marked structurally and logically valid. When that script is active and the scheduler processes its time-table entry, `serve_tt()` calls `su_goto_script_seq()`, which walks past the end of the buffer. In the reproduced sequence, the AddressSanitizer build dies with `SEGV` on a read at `su_mnlp.c:568`, and the uninstrumented build exits with a segmentation fault.
 
 ### Vulnerability details
 
@@ -36,7 +36,7 @@ SAT_returnState su_goto_script_seq(uint16_t *script_sequence_pointer, uint8_t *s
             &MNLP_data.su_scripts[(uint8_t) (MNLP_data.active_script - 1)].tt_header.script_index);
 ```
 
-The buffer being scanned, `file_load_buf`, is `SU_MAX_FILE_SIZE` (2048) bytes (`core/su_mnlp.h:190`), and `SU_SCR_TT_EOT` is `0x55` (`core/su_mnlp.h:50`). The loader `mass_storage_su_load_api()` (`services/mass_storage_service.c:585-595`) validates the stored size against the declared script length and verifies the Fletcher checksum; it does not require the end marker to be present, and `su_load_specific_script()` (`core/su_mnlp.c:322-323`) then sets both validity flags.
+The buffer being scanned, `file_load_buf`, is `SU_MAX_FILE_SIZE` (2048) bytes (`core/su_mnlp.h:190`), and `SU_SCR_TT_EOT` is `0x55` (`core/su_mnlp.h:50`). The loader `mass_storage_su_load_api()` (`services/mass_storage_service.c:585-595`) validates the stored size against the declared script length and verifies the Fletcher checksum; it does not require the end marker to be present, and `su_load_specific_script()` (`core/su_mnlp.c:322-323`) then sets both validity flags. Upload and automatic loading alone do not execute the search: the script must be selected as active, and the scheduler must process its time-table entry.
 
 ### PoC
 
@@ -57,7 +57,7 @@ ASAN_OPTIONS=detect_leaks=0:halt_on_error=0 ./harness_scan/harness_scan_asan --n
 The harness reads one or more raw ECSS telecommand frames from stdin, runs the real `unpack_pkt` verification, dispatches each frame through the routing table generated from the rule table, and calls the real service handlers; after each frame it runs the background consumers. It prints key=value observation lines only. The complete source is attached as `poc/harness_scan.c`.
 
 
-The uninstrumented harness prints the script state and the parsed time table, then dies with a segmentation fault (exit status 139). The AddressSanitizer harness ends with `SEGV on unknown address`, caused by a `READ` memory access, at `#0 su_goto_script_seq core/su_mnlp.c:568`.
+The uninstrumented harness prints the script state and the parsed time table, then exits with a segmentation fault (status 139) for the attached input. The AddressSanitizer harness ends with `SEGV on unknown address`, caused by a `READ` memory access, at `#0 su_goto_script_seq core/su_mnlp.c:568`.
 
 ### Observation
 
