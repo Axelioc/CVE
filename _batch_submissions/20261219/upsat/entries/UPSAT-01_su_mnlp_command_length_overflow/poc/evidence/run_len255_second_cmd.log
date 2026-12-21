@@ -1,0 +1,22 @@
+REPLAY file=inputs/len255_second_cmd.seq.bin bytes=332
+SINK HAL_obc_SD_ON
+INIT rc=6
+STATE after_init active=0 last=0 service=0 script_sched=1 valid_str=0 valid_logi=0 cached_len=0 file0_1=0000 cmd253_256=00000000 ss_ptr=0
+FRAME 0 size=14 hldlc=16 unpack=6 len=2 app=1 dest=6 type=1 service=18 subtype=18
+ROUTE 0 rc=6 verification=6
+STATE after_frame active=0 last=0 service=1 script_sched=1 valid_str=0 valid_logi=0 cached_len=0 file0_1=0000 cmd253_256=00000000 ss_ptr=0
+FRAME 1 size=14 hldlc=16 unpack=6 len=2 app=1 dest=6 type=1 service=18 subtype=18
+ROUTE 1 rc=6 verification=6
+STATE after_frame active=0 last=1 service=1 script_sched=1 valid_str=0 valid_logi=0 cached_len=0 file0_1=0000 cmd253_256=00000000 ss_ptr=0
+FRAME 2 size=304 hldlc=306 unpack=6 len=292 app=1 dest=6 type=1 service=15 subtype=14
+ROUTE 2 rc=6 verification=6
+STATE after_frame active=0 last=1 service=1 script_sched=1 valid_str=1 valid_logi=1 cached_len=289 file0_1=2101 cmd253_256=00002101 ss_ptr=0
+STATE before_selector active=0 last=1 service=1 script_sched=1 valid_str=1 valid_logi=1 cached_len=289 file0_1=2101 cmd253_256=00002101 ss_ptr=0
+SELECTOR rc=4 sleep=0
+STATE before_sch active=1 last=1 service=1 script_sched=1 valid_str=1 valid_logi=1 cached_len=289 file0_1=2101 cmd253_256=00002101 ss_ptr=0
+UART_WRAP size=257 cmd=0x623f10dbe745 file0=0x623f10dbe844 file0_1=5455 cmd253_256=52535455 first=08FF4142434445464748494A4B4C4D4E4F50515253545556 last=4E4F505152535455 end_delta_from_cmd=257 file_minus_cmd=255
+UART_FULL size=257 hex=08FF4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455
+UART_WRAP size=2 cmd=0x623f10dbe745 file0=0x623f10dbe844 file0_1=5455 cmd253_256=52535455 first=0600 last=0600 end_delta_from_cmd=2 file_minus_cmd=255
+UART_FULL size=2 hex=0600
+SCH rc=1 sleep=5
+STATE after_sch active=1 last=1 service=1 script_sched=1 valid_str=1 valid_logi=1 cached_len=289 file0_1=5455 cmd253_256=52535455 ss_ptr=19

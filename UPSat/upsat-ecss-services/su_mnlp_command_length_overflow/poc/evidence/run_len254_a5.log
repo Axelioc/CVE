@@ -1,0 +1,20 @@
+REPLAY file=inputs/len254_a5.seq.bin bytes=327
+SINK HAL_obc_SD_ON
+INIT rc=6
+STATE after_init active=0 last=0 service=0 script_sched=1 valid_str=0 valid_logi=0 cached_len=0 file0_1=0000 cmd253_256=00000000 ss_ptr=0
+FRAME 0 size=14 hldlc=16 unpack=6 len=2 app=1 dest=6 type=1 service=18 subtype=18
+ROUTE 0 rc=6 verification=6
+STATE after_frame active=0 last=0 service=1 script_sched=1 valid_str=0 valid_logi=0 cached_len=0 file0_1=0000 cmd253_256=00000000 ss_ptr=0
+FRAME 1 size=14 hldlc=16 unpack=6 len=2 app=1 dest=6 type=1 service=18 subtype=18
+ROUTE 1 rc=6 verification=6
+STATE after_frame active=0 last=1 service=1 script_sched=1 valid_str=0 valid_logi=0 cached_len=0 file0_1=0000 cmd253_256=00000000 ss_ptr=0
+FRAME 2 size=299 hldlc=301 unpack=6 len=287 app=1 dest=6 type=1 service=15 subtype=14
+ROUTE 2 rc=6 verification=6
+STATE after_frame active=0 last=1 service=1 script_sched=1 valid_str=1 valid_logi=1 cached_len=284 file0_1=1C01 cmd253_256=00001C01 ss_ptr=0
+STATE before_selector active=0 last=1 service=1 script_sched=1 valid_str=1 valid_logi=1 cached_len=284 file0_1=1C01 cmd253_256=00001C01 ss_ptr=0
+SELECTOR rc=4 sleep=0
+STATE before_sch active=1 last=1 service=1 script_sched=1 valid_str=1 valid_logi=1 cached_len=284 file0_1=1C01 cmd253_256=00001C01 ss_ptr=0
+UART_WRAP size=256 cmd=0x5d6b27d01745 file0=0x5d6b27d01844 file0_1=A501 cmd253_256=5254A501 first=08FE4142434445464748494A4B4C4D4E4F50515253545556 last=4D4E4F50515254A5 end_delta_from_cmd=256 file_minus_cmd=255
+UART_FULL size=256 hex=08FE4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F505152535455565758595A4142434445464748494A4B4C4D4E4F50515254A5
+SCH rc=1 sleep=5
+STATE after_sch active=1 last=1 service=1 script_sched=1 valid_str=1 valid_logi=1 cached_len=284 file0_1=A501 cmd253_256=5254A501 ss_ptr=19

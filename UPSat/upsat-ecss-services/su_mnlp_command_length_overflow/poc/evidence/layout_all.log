@@ -1,0 +1,19 @@
+LAYOUT_X86_BUILD_RC=0
+sizeof(science_unit_script_sequence)=260
+sizeof(science_unit_script_inst)=2336
+science_unit_script_sequence.dt_sec offset=0 size=1
+science_unit_script_sequence.dt_min offset=1 size=1
+science_unit_script_sequence.cmd_id offset=2 size=1
+science_unit_script_sequence.len offset=3 size=1
+science_unit_script_sequence.seq_cnt offset=4 size=1
+science_unit_script_sequence.command offset=5 size=255
+science_unit_script_inst.scr_header offset=0 size=20
+science_unit_script_inst.tt_header offset=20 size=4
+science_unit_script_inst.seq_header offset=24 size=260
+science_unit_script_inst.file_load_buf offset=284 size=2048
+science_unit_script_inst.valid_str offset=2332 size=1
+science_unit_script_inst.valid_logi offset=2333 size=1
+file_load_buf_minus_command=255
+command255_to_file0=0 command256_to_file1=0
+LAYOUT_X86_RUN_RC=0
+LAYOUT_ARM_RC=0

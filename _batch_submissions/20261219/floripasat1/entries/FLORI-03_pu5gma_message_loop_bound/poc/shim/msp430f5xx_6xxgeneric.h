@@ -1,0 +1,4 @@
+#ifndef PUSFUZZ_MSP430_GENERIC_SHIM_H
+#define PUSFUZZ_MSP430_GENERIC_SHIM_H
+#include <msp430.h>
+#endif

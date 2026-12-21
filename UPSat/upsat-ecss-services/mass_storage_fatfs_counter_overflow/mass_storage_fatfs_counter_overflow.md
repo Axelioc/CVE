@@ -7,77 +7,69 @@
 
 ### Description
 
-A vulnerability was identified in the UPSat upsat-ecss-services mass-storage service. In `mass_storage_storeFile()`, the byte-count argument passed to the FatFs function `f_write()` is the address of a two-byte `uint16_t` stack variable cast to `void *`. FatFs declares the argument as `UINT *`, and `UINT` is a four-byte `unsigned int` in this tree, as defined in `cubemx/Inc/integer.h`, so the callee stores four bytes through a pointer to a two-byte object and writes two bytes past its end. The defect is reached from the ST[15] mass-storage service with a single `TC_MS_UPLINK` telecommand: the store path reports whenever the file is written. No malformed content is required; an upload that is accepted by the service triggers the write.
+A vulnerability was identified in the UPSat upsat-ecss-services mass-storage service. In `mass_storage_storeFile()`, the byte-count argument passed to `f_write()` is the address of a two-byte `uint16_t` stack variable cast to `void *`. FatFs declares this parameter as `UINT *`, and `UINT` is a four-byte `unsigned int` in this source tree, so the callee writes four bytes through a pointer to a two-byte object. The defect is reached from the ST[15] mass-storage service through a single `TC_MS_UPLINK` command; an accepted file upload reaches the write. AddressSanitizer reports a four-byte stack out-of-bounds write at `services/mass_storage_service.c:406`.
 
 ### Vulnerability details
 
-`services/mass_storage_service.c:359` and `:406` — `mass_storage_storeFile()` declares a two-byte counter and passes its address to `f_write()`, whose last parameter is `UINT *`:
+`services/mass_storage_service.c:353-406` — `byteswritten` is declared as `uint16_t` and its address is passed to `f_write()`:
 
 ```c
-    uint16_t byteswritten;                                   /* line 359 */
-    ...
-    res = f_write(&fp, buf, *size, (void *)&byteswritten);   /* line 406 */
+uint16_t byteswritten;
+...
+res = f_write(&fp, buf, *size, (void *)&byteswritten);
 ```
 
-`cubemx/Inc/ff.h` declares the count parameter as a pointer to `UINT`, and `cubemx/Inc/integer.h:25` defines `UINT` as `unsigned int` (four bytes), so the callee stores four bytes through a pointer to a two-byte object:
+`cubemx/Inc/ff.h` declares the count parameter as `UINT *`, and `cubemx/Inc/integer.h:25` defines `UINT` as `unsigned int`:
 
 ```c
-typedef unsigned int UINT;                                                   /* integer.h:25 */
+typedef unsigned int UINT;
 FRESULT f_write (FIL* fp, const void* buff, UINT btw, UINT* bw);
 ```
 
-`services/mass_storage_service.c:193-200` — the ST[15] upload branch hands the telecommand payload to `mass_storage_storeFile()`:
+The called function stores the actual write count through `bw`. On this build that is a four-byte store into a two-byte stack object, overwriting the adjacent two bytes.
+
+`services/mass_storage_service.c:193-200` — the ST[15] upload branch passes the command payload and length to `mass_storage_storeFile()`:
 
 ```c
-    } else if(pkt->ser_subtype == TC_MS_UPLINK) {
-        uint16_t size = pkt->len - 3;
-        uint16_t file = 0;
+} else if(pkt->ser_subtype == TC_MS_UPLINK) {
+    uint16_t size = pkt->len - 3;
+    uint16_t file = 0;
 
-        cnv8_16(&pkt->data[1], &file);
+    cnv8_16(&pkt->data[1], &file);
 
-        res = mass_storage_storeFile(sid, 0,&pkt->data[3], &size);
+    res = mass_storage_storeFile(sid, 0,&pkt->data[3], &size);
 ```
-
-The same defect is present at three more call sites in the same file: `mass_storage_su_load_api()` (`services/mass_storage_service.c:548`, `f_read` at `:569`), `mass_storage_downlinkFile()` (`:310`, `f_read` at `:341`), and `mass_storage_schedule_load_api()` (`:605`, `f_read` at `:619`). Each passes the address of a two-byte `uint16_t` counter to a FatFs function whose count parameter is `UINT *`. This report verifies the `:406` call site; the others are the same defect.
-
-In the harness, `f_write()` is provided by the attached `poc/fatfs_shim.c`, an in-memory FatFs shim that stores the count through its `UINT *` parameter as the prototype requires (excerpt):
-
-```c
-FRESULT f_write(FIL *fp, const void *buff, UINT btw, UINT *bw) {
-    ...
-    if (bw) { *bw = btw; }
-    return FR_OK;
-}
-```
-
-The FatFs implementation file (`ff.c`) is not part of the ECSS services repository, but it is present in the OBC repository at `cubeMX/obc/Middlewares/Third_Party/FatFs/src/ff.c:2759-2784`. The real `f_write` sets `*bw = 0` on entry and accumulates `*bw` in its write loop, confirming that four bytes are written through the `UINT *` parameter. The defect therefore comes from the target code's type mismatch, not from the harness shim.
 
 ### PoC
 
-Environment: Ubuntu host with gcc and AddressSanitizer; the UPSat upsat-ecss-services source tree together with the CubeMX tree that provides the `cubemx/Inc` and FreeRTOS headers. The harness compiles the real `services/`, `core/` and `platform/` sources with stubs; the attached `poc/stubs_scan.c` holds the HAL/FreeRTOS stubs, the attached `poc/fatfs_shim.c` is an in-memory FatFs shim, and the headers under `poc/include/` provide the ADCS/sgp4 headers. Copy the attached files into `harness_scan/` of the source tree so the relative include paths resolve.
+Place the attached `poc/` contents in the source tree's `harness_scan/` directory, build that driver, and run the following command from the source-tree root.
 
-Build and run:
+The attached `poc/poc_store_schs.bin` is one ST[15]/14 upload frame carrying a 64-byte record for SCHS slot 0. The SCHS destination avoids the script automatic-load path, isolating the store-side count write. Send it to node 1:
 
 ```bash
-cd <path-to-upsat-source-tree>                                                
-bash harness_scan/build_scan.sh                                               # expect BUILD_RC(asan)=0 and BUILD_RC(plain)=0
-xxd -r -p harness_scan/poc_store_counter.hex > /tmp/poc.bin                   # one ST[15] TC_MS_UPLINK frame: 64 bytes uploaded to SU_SCRIPT_1
-ASAN_OPTIONS=detect_leaks=0 ./harness_scan/harness_scan_asan --node 1 < /tmp/poc.bin # report at mass_storage_service.c:406
+ASAN_OPTIONS=detect_leaks=0 ./harness_scan/harness_scan_asan --node 1 < harness_scan/poc_store_schs.bin
 ```
-
-`harness_scan/build_scan.sh`, attached as `poc/build_scan.sh`, compiles `harness_scan/harness_scan.c`, `harness_scan/stubs_scan.c` and `harness_scan/fatfs_shim.c` together with the real target sources under `core/`, `services/` and `platform/`, and creates the `ecss_services` include symlink the ADCS headers expect. The PoC frame is attached as `harness_scan/poc_store_counter.hex`.
-
-The harness reads one or more raw ECSS telecommand frames from stdin, runs the real `unpack_pkt` verification, dispatches each frame through the routing table generated from the rule table, and calls the real service handlers; after each frame it runs the background consumers. It prints key=value observation lines only. The complete source is attached as `poc/harness_scan.c`.
-
-AddressSanitizer reports a four-byte stack-buffer-overflow write to the two-byte `byteswritten` in `mass_storage_storeFile` (`services/mass_storage_service.c:406`, object `[32, 34) 'byteswritten'`). The `[32, 34)` object offset is the stack layout of the harness build and must not be read as the target firmware's layout; the type mismatch and the four-byte write do not depend on that offset.
 
 ### Observation
 
-The screenshot shows the run command and the AddressSanitizer report it produced:
+AddressSanitizer reports the four-byte write to `byteswritten`:
 
-![1796537330829](image/mass_storage_fatfs_counter_overflow/1796537330829.png)
+```text
+FRAME k=0 ... type=15 sub=14
+ERROR: AddressSanitizer: stack-buffer-overflow
+WRITE of size 4
+    #0 in f_write harness_scan/fatfs_shim.c:72
+    #1 in mass_storage_storeFile services/mass_storage_service.c:406
+    #2 in mass_storage_app services/mass_storage_service.c:200
+'byteswritten' (line 359) <== Memory access ... overflows this variable
+SUMMARY: AddressSanitizer: stack-buffer-overflow harness_scan/fatfs_shim.c:72 in f_write
+```
 
-The screenshot shows AddressSanitizer reporting a four-byte stack-buffer-overflow write to the two-byte `byteswritten` variable in `mass_storage_storeFile`, reached from the real `mass_storage_app` telecommand handler. The object offset shown is the harness build's stack layout, not the target firmware's.
+The `[32, 34)` object range in the full report describes this build's stack layout. The type mismatch and four-byte store are determined by the source declarations, not by that particular offset.
+
+A representative AddressSanitizer run of the same store-side four-byte write is shown below.
+
+![Four-byte write through the two-byte counter pointer](image/mass_storage_fatfs_counter_overflow/1796537330829.png)
 
 ### References
 
