@@ -59,7 +59,7 @@ The script reaches this path through ST[15]/14 upload. The loader accepts the at
 
 ### PoC
 
-The attached `poc/inputs/len255_tu.seq.bin` is a 328-byte sequence containing the two management frames and the ST[15]/14 upload frame. Send the three frames in order to the same OBC instance and run the scheduler after the upload, with the timetable entry due. The attached `poc/replay_su_next_cmd.c` performs the ECSS framing, parsing, routing and production scheduler calls; `poc/build_replay.sh` builds it against the UPSat source tree.
+The attached `poc/inputs/len255_tu.seq.bin` is a 328-byte sequence containing the two management frames and the ST[15]/14 upload frame. Send the three frames in order to the same OBC instance and run the scheduler after the upload, with the timetable entry due. The attached `poc/replay_su_next_cmd.c` performs the ECSS framing, parsing, routing and production scheduler calls; `poc/build_replay.sh` builds it against the UPSat source tree — pass the source tree root as its first argument, or set the `UPSAT_ROOT` environment variable.
 
 From the directory containing `replay_su_next_cmd`:
 
