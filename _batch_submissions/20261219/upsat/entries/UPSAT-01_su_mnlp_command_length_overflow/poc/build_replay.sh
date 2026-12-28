@@ -2,7 +2,14 @@
 # Build the standalone replay driver against an UPSat source tree.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
-UPSAT_ROOT="${1:-${UPSAT_ROOT:-/home/ubuntu/work/30_targets/upsat}}"
+if [ $# -ge 1 ]; then
+  UPSAT_ROOT="$1"
+elif [ -n "${UPSAT_ROOT:-}" ]; then
+  UPSAT_ROOT="$UPSAT_ROOT"
+else
+  echo "usage: $0 <UPSat source tree root>   (or set UPSAT_ROOT)" >&2
+  exit 2
+fi
 cd "$UPSAT_ROOT" || exit 2
 INC="-Iharness_scan/include -Iharness_scan -Iservices -Icore -Iharness/stubs -Icubemx/Inc"
 INC="$INC -Icubemx/Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS"
