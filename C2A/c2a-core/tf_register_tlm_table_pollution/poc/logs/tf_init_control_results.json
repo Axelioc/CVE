@@ -1,0 +1,36 @@
+{
+  "results": [
+    {
+      "run_id": "reg1_init57_generate",
+      "port": 23374,
+      "frames_sent": 3,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "590005000000000001",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "57000000",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 2,
+          "frame": "1500040000000000",
+          "ack_hex": "00000000",
+          "response_status": 0
+        }
+      ],
+      "status": "alive_after_observe",
+      "pid": 68802,
+      "returncode": null,
+      "observe_seconds": 3.0,
+      "cleanup_returncode": -15,
+      "wall_ms": 3075.5760130014096,
+      "log_path": "reg1_init57_generate.service.log"
+    }
+  ]
+}

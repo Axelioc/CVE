@@ -1,0 +1,2 @@
+[harness] bytes_read=8 cmd_id=0x0015 declared_param_len=4 actual_bytes=4
+[harness] exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT

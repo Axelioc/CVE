@@ -1,0 +1,8 @@
+frame crosscheck vs pristine source (telemetry_frame.c:109-120, telemetry_generator.c:139-146, command_definitions.c:285-288,363-364, command_definitions.h:32,100)
+trigger_register hex=590005000000000001 cmd=0x0059 declared=5 actual=5
+  tlm_id=0 func=0x00000001 (u32 BE)
+trigger_generate hex=1500040000000000 cmd=0x0015 declared=4 actual=4
+  tlm_id=0 dest_flags=0 dest_info=0 dump_num=0
+null_register hex=590005000000000000 cmd=0x0059 declared=5 actual=5
+  tlm_id=0 func=0x00000000 (u32 BE)
+CROSSCHECK_RESULT= OK

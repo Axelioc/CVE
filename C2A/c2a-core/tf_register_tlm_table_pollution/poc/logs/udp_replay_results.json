@@ -1,0 +1,230 @@
+{
+  "results": [
+    {
+      "run_id": "c3_arm_r1",
+      "port": 23440,
+      "frames_sent": 2,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "590005000000000001",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "1500040000000000",
+          "ack": "timeout",
+          "returncode_after_timeout": -11
+        }
+      ],
+      "status": "crashed",
+      "pid": 1705628,
+      "failed_index": 1,
+      "returncode": -11,
+      "wall_ms": 1256.8335040123202,
+      "log_path": "out_c3/c3_arm_r1.service.log"
+    },
+    {
+      "run_id": "c3_arm_r2",
+      "port": 23441,
+      "frames_sent": 2,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "590005000000000001",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "1500040000000000",
+          "ack": "timeout",
+          "returncode_after_timeout": -11
+        }
+      ],
+      "status": "crashed",
+      "pid": 1705697,
+      "failed_index": 1,
+      "returncode": -11,
+      "wall_ms": 1248.0144820001442,
+      "log_path": "out_c3/c3_arm_r2.service.log"
+    },
+    {
+      "run_id": "c3_arm_r3",
+      "port": 23442,
+      "frames_sent": 2,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "590005000000000001",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "1500040000000000",
+          "ack": "timeout",
+          "returncode_after_timeout": -11
+        }
+      ],
+      "status": "crashed",
+      "pid": 1705698,
+      "failed_index": 1,
+      "returncode": -11,
+      "wall_ms": 1247.8739990037866,
+      "log_path": "out_c3/c3_arm_r3.service.log"
+    },
+    {
+      "run_id": "c3_arm_r4",
+      "port": 23443,
+      "frames_sent": 2,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "590005000000000001",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "1500040000000000",
+          "ack": "timeout",
+          "returncode_after_timeout": -11
+        }
+      ],
+      "status": "crashed",
+      "pid": 1705699,
+      "failed_index": 1,
+      "returncode": -11,
+      "wall_ms": 1243.4966680011712,
+      "log_path": "out_c3/c3_arm_r4.service.log"
+    },
+    {
+      "run_id": "c3_arm_r5",
+      "port": 23444,
+      "frames_sent": 2,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "590005000000000001",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "1500040000000000",
+          "ack": "timeout",
+          "returncode_after_timeout": -11
+        }
+      ],
+      "status": "crashed",
+      "pid": 1705700,
+      "failed_index": 1,
+      "returncode": -11,
+      "wall_ms": 1250.5986650066916,
+      "log_path": "out_c3/c3_arm_r5.service.log"
+    },
+    {
+      "run_id": "c3_arm_r6",
+      "port": 23445,
+      "frames_sent": 2,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "590005000000000001",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "1500040000000000",
+          "ack": "timeout",
+          "returncode_after_timeout": -11
+        }
+      ],
+      "status": "crashed",
+      "pid": 1705701,
+      "failed_index": 1,
+      "returncode": -11,
+      "wall_ms": 1244.5341070124414,
+      "log_path": "out_c3/c3_arm_r6.service.log"
+    },
+    {
+      "run_id": "c3_arm_r7",
+      "port": 23446,
+      "frames_sent": 2,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "590005000000000001",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "1500040000000000",
+          "ack": "timeout",
+          "returncode_after_timeout": -11
+        }
+      ],
+      "status": "crashed",
+      "pid": 1705702,
+      "failed_index": 1,
+      "returncode": -11,
+      "wall_ms": 1250.8225069905166,
+      "log_path": "out_c3/c3_arm_r7.service.log"
+    },
+    {
+      "run_id": "c3_arm_r8",
+      "port": 23447,
+      "frames_sent": 2,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "590005000000000001",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "1500040000000000",
+          "ack": "timeout",
+          "returncode_after_timeout": -11
+        }
+      ],
+      "status": "crashed",
+      "pid": 1705703,
+      "failed_index": 1,
+      "returncode": -11,
+      "wall_ms": 1242.6431479980238,
+      "log_path": "out_c3/c3_arm_r8.service.log"
+    },
+    {
+      "run_id": "c3_null_control",
+      "port": 23448,
+      "frames_sent": 2,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "590005000000000000",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "1500040000000000",
+          "ack_hex": "02000000",
+          "response_status": 2
+        }
+      ],
+      "status": "alive_after_observe",
+      "pid": 1705704,
+      "returncode": null,
+      "observe_seconds": 5.0,
+      "cleanup_returncode": -15,
+      "wall_ms": 5044.953148986679,
+      "log_path": "out_c3/c3_null_control.service.log"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+[harness] frame=1 bytes_read=17 cmd_id=0x0059 declared_param_len=5 actual_bytes=5
+[harness] frame=1 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=2 bytes_read=17 cmd_id=0x0015 declared_param_len=4 actual_bytes=4
+AddressSanitizer:DEADLYSIGNAL
+=================================================================
+==1720229==ERROR: AddressSanitizer: SEGV on unknown address 0x000000000001 (pc 0x000000000001 bp 0x7ffe36d0f460 sp 0x7ffe36d0f428 T0)
+==1720229==Hint: pc points to the zero page.
+==1720229==The signal is caused by a READ memory access.
+==1720229==Hint: address points to the zero page.
+AddressSanitizer:DEADLYSIGNAL
+AddressSanitizer: nested bug in the same thread, aborting.

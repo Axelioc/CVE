@@ -1,0 +1,27 @@
+[harness] frame=1 bytes_read=74 cmd_id=0x0019 declared_param_len=2 actual_bytes=2
+[harness] frame=1 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=2 bytes_read=74 cmd_id=0x001a declared_param_len=3 actual_bytes=3
+[harness] frame=2 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=3 bytes_read=74 cmd_id=0x001d declared_param_len=1 actual_bytes=1
+[harness] frame=3 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=4 bytes_read=74 cmd_id=0x001e declared_param_len=0 actual_bytes=0
+[harness] frame=4 exec_sts=3 err_code=0x00000004 result=NORMAL_EXIT
+[harness] frame=5 bytes_read=74 cmd_id=0x0019 declared_param_len=2 actual_bytes=2
+[harness] frame=5 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=6 bytes_read=74 cmd_id=0x001a declared_param_len=3 actual_bytes=3
+[harness] frame=6 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=7 bytes_read=74 cmd_id=0x001d declared_param_len=1 actual_bytes=1
+[harness] frame=7 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=8 bytes_read=74 cmd_id=0x001e declared_param_len=0 actual_bytes=0
+[harness] frame=8 exec_sts=3 err_code=0x00000004 result=NORMAL_EXIT
+[harness] frame=9 bytes_read=74 cmd_id=0x0019 declared_param_len=2 actual_bytes=2
+[harness] frame=9 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=10 bytes_read=74 cmd_id=0x001a declared_param_len=3 actual_bytes=3
+[harness] frame=10 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=11 bytes_read=74 cmd_id=0x001d declared_param_len=1 actual_bytes=1
+[harness] frame=11 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=12 bytes_read=74 cmd_id=0x001e declared_param_len=0 actual_bytes=0
+[harness] frame=12 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=13 bytes_read=74 cmd_id=0x0003 declared_param_len=4 actual_bytes=4
+[harness] frame=13 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frames_total=13 result=NORMAL_EXIT

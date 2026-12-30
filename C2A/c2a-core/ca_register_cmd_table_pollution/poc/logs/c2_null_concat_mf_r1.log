@@ -1,0 +1,5 @@
+[harness] frame=1 bytes_read=17 cmd_id=0x005a declared_param_len=9 actual_bytes=9
+[harness] frame=1 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=2 bytes_read=17 cmd_id=0x0100 declared_param_len=0 actual_bytes=0
+[harness] frame=2 exec_sts=4 err_code=0x00000100 result=NORMAL_EXIT
+[harness] frames_total=2 result=NORMAL_EXIT

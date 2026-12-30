@@ -62,6 +62,8 @@ After activation, `rotate.interval` is 1 and `rotate.next_cmd` is 0, so the firs
 
 ### PoC
 
+The command codes in the frames below are the ones of the `src_user` configuration of the AOBC flight software repository `ut-issl/c2a-aobc` used for the reproduction. The `minimum_user` example configuration bundled with the core registers the same commands under different codes: `BCT_CLEAR_BLOCK` 0x0019 → 0x0023, `BCE_ACTIVATE_BLOCK` 0x001E → 0x0028, `BCE_ROTATE_BLOCK` 0x0021 → 0x002B.
+
 Send the following three raw UDP frames, in order, to the C2A command service on the same instance. Wait for the four-byte acknowledgement after each of the first two frames.
 
 | step | command | frame hex | acknowledgement |

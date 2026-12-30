@@ -1,0 +1,340 @@
+{
+  "results": [
+    {
+      "run_id": "c6_am_r1",
+      "port": 23600,
+      "frames_sent": 1,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "0300040000000000",
+          "ack_hex": "00000000",
+          "response_status": 0
+        }
+      ],
+      "status": "alive_after_observe",
+      "pid": 4055359,
+      "returncode": null,
+      "observe_seconds": 2.0,
+      "cleanup_returncode": -15,
+      "wall_ms": 2047.094500012463,
+      "log_path": "out_replay/c6_am_r1.service.log"
+    },
+    {
+      "run_id": "c6_am_r2",
+      "port": 23601,
+      "frames_sent": 1,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "0300040000000000",
+          "ack_hex": "00000000",
+          "response_status": 0
+        }
+      ],
+      "status": "alive_after_observe",
+      "pid": 4062754,
+      "returncode": null,
+      "observe_seconds": 2.0,
+      "cleanup_returncode": -15,
+      "wall_ms": 2054.569483996602,
+      "log_path": "out_replay/c6_am_r2.service.log"
+    },
+    {
+      "run_id": "c6_am_r3",
+      "port": 23602,
+      "frames_sent": 1,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "0300040000000000",
+          "ack_hex": "00000000",
+          "response_status": 0
+        }
+      ],
+      "status": "alive_after_observe",
+      "pid": 4069608,
+      "returncode": null,
+      "observe_seconds": 2.0,
+      "cleanup_returncode": -15,
+      "wall_ms": 2044.793873996241,
+      "log_path": "out_replay/c6_am_r3.service.log"
+    },
+    {
+      "run_id": "c6_chain_r1",
+      "port": 23603,
+      "frames_sent": 13,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "190002000028",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "1a000300002805",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 2,
+          "frame": "1d00010005",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 3,
+          "frame": "1e000000",
+          "ack_hex": "03000000",
+          "response_status": 3
+        },
+        {
+          "index": 4,
+          "frame": "190002000029",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 5,
+          "frame": "1a000300002903",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 6,
+          "frame": "1d00010007",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 7,
+          "frame": "1e000000",
+          "ack_hex": "03000000",
+          "response_status": 3
+        },
+        {
+          "index": 8,
+          "frame": "19000200002a",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 9,
+          "frame": "1a000300002a00",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 10,
+          "frame": "1d0001000a",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 11,
+          "frame": "1e000000",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 12,
+          "frame": "0300040000000000",
+          "ack_hex": "00000000",
+          "response_status": 0
+        }
+      ],
+      "status": "alive_after_observe",
+      "pid": 4077038,
+      "returncode": null,
+      "observe_seconds": 2.0,
+      "cleanup_returncode": -15,
+      "wall_ms": 2052.538513991749,
+      "log_path": "out_replay/c6_chain_r1.service.log"
+    },
+    {
+      "run_id": "c6_chain_r2",
+      "port": 23604,
+      "frames_sent": 13,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "190002000028",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "1a000300002805",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 2,
+          "frame": "1d00010005",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 3,
+          "frame": "1e000000",
+          "ack_hex": "03000000",
+          "response_status": 3
+        },
+        {
+          "index": 4,
+          "frame": "190002000029",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 5,
+          "frame": "1a000300002903",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 6,
+          "frame": "1d00010007",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 7,
+          "frame": "1e000000",
+          "ack_hex": "03000000",
+          "response_status": 3
+        },
+        {
+          "index": 8,
+          "frame": "19000200002a",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 9,
+          "frame": "1a000300002a00",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 10,
+          "frame": "1d0001000a",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 11,
+          "frame": "1e000000",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 12,
+          "frame": "0300040000000000",
+          "ack_hex": "00000000",
+          "response_status": 0
+        }
+      ],
+      "status": "alive_after_observe",
+      "pid": 4084236,
+      "returncode": null,
+      "observe_seconds": 2.0,
+      "cleanup_returncode": -15,
+      "wall_ms": 2039.173162978841,
+      "log_path": "out_replay/c6_chain_r2.service.log"
+    },
+    {
+      "run_id": "c6_chain_r3",
+      "port": 23605,
+      "frames_sent": 13,
+      "acks": [
+        {
+          "index": 0,
+          "frame": "190002000028",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 1,
+          "frame": "1a000300002805",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 2,
+          "frame": "1d00010005",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 3,
+          "frame": "1e000000",
+          "ack_hex": "03000000",
+          "response_status": 3
+        },
+        {
+          "index": 4,
+          "frame": "190002000029",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 5,
+          "frame": "1a000300002903",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 6,
+          "frame": "1d00010007",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 7,
+          "frame": "1e000000",
+          "ack_hex": "03000000",
+          "response_status": 3
+        },
+        {
+          "index": 8,
+          "frame": "19000200002a",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 9,
+          "frame": "1a000300002a00",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 10,
+          "frame": "1d0001000a",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 11,
+          "frame": "1e000000",
+          "ack_hex": "00000000",
+          "response_status": 0
+        },
+        {
+          "index": 12,
+          "frame": "0300040000000000",
+          "ack_hex": "00000000",
+          "response_status": 0
+        }
+      ],
+      "status": "alive_after_observe",
+      "pid": 4091517,
+      "returncode": null,
+      "observe_seconds": 2.0,
+      "cleanup_returncode": -15,
+      "wall_ms": 2045.655711001018,
+      "log_path": "out_replay/c6_chain_r3.service.log"
+    }
+  ]
+}

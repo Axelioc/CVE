@@ -1,0 +1,50 @@
+Reading symbols from ../c2a_harness_asan...
+Breakpoint 1 at 0x45fe4: file src/src_core/TlmCmd/command_analyze.c, line 214.
+Breakpoint 2 at 0x46048: file src/src_core/TlmCmd/command_analyze.c, line 215.
+Breakpoint 3 at 0x45aae: file src/src_core/TlmCmd/command_analyze.c, line 81.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Breakpoint 3, CA_execute_cmd (packet=0x55555572bd40 <CCP_util_packet_>)
+    at src/src_core/TlmCmd/command_analyze.c:81
+81	    return cmd_func(packet);
+[CA81-call] cmd_code=14 cmd_func=0x0x55555557afeb
+[harness] frame=1 bytes_read=17 cmd_id=0x005a declared_param_len=9 actual_bytes=9
+
+Breakpoint 3, CA_execute_cmd (packet=0x7ffff5600040)
+    at src/src_core/TlmCmd/command_analyze.c:81
+81	    return cmd_func(packet);
+[CA81-call] cmd_code=90 cmd_func=0x0x555555599e2d
+
+Breakpoint 1, Cmd_CA_REGISTER_CMD (packet=0x7ffff5600040)
+    at src/src_core/TlmCmd/command_analyze.c:214
+214	  command_analyze_.cmd_table[cmd_code].cmd_func = (CCP_CmdRet (*)(const CommonCmdPacket*))cmd_func;
+[WP214-args] cmd_code=256 cmd_func=0x00000001
+
+Breakpoint 2, Cmd_CA_REGISTER_CMD (packet=0x7ffff5600040)
+    at src/src_core/TlmCmd/command_analyze.c:215
+215	  for (i = 0; i < sizeof(param_size_infos); ++i)
+[WP215-after] cmd_table[256].cmd_func=0x0x1
+[harness] frame=1 exec_sts=0 err_code=0x00000000 result=NORMAL_EXIT
+[harness] frame=2 bytes_read=17 cmd_id=0x0100 declared_param_len=0 actual_bytes=0
+
+Breakpoint 3, CA_execute_cmd (packet=0x7ffff5600040)
+    at src/src_core/TlmCmd/command_analyze.c:81
+81	    return cmd_func(packet);
+[CA81-call] cmd_code=256 cmd_func=0x0x1
+
+Program received signal SIGSEGV, Segmentation fault.
+0x0000000000000001 in ?? ()
+
+[GDB-STOP] === SIGSEGV forensic ===
+rip            0x1                 0x1
+rsp            0x7fffffffd338      0x7fffffffd338
+rbp            0x7fffffffd360      0x7fffffffd360
+=== backtrace ===
+#0  0x0000000000000001 in ?? ()
+#1  0x0000555555599abb in CA_execute_cmd (packet=0x7ffff5600040)
+    at src/src_core/TlmCmd/command_analyze.c:81
+#2  0x000055555559e497 in PH_dispatch_command (packet=0x7ffff5600040)
+    at src/src_core/TlmCmd/packet_handler.c:242
+#3  0x0000555555577df8 in main () at harness_inject.c:89
+[GDB-DONE]
