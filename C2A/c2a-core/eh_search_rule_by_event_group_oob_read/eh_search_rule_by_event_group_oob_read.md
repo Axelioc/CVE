@@ -37,9 +37,61 @@ for (i = found_idx; i >= 0; --i)
 }
 ```
 
+`src_core/System/EventManager/event_handler.h:131` — `EH_RULE_MAX` bounds the sorted index:
+
+```c
+#define EH_RULE_MAX   (EH_RULE_ID)(EH_RULE_TLM_PAGE_SIZE * EH_RULE_TLM_PAGE_MAX)
+```
+
+`src_core/System/EventManager/event_handler.h:240-246` — each sorted-index element is 16 bytes:
+
+```c
+typedef struct
+{
+  EL_GROUP group;           //!< EH_Rule.event.group
+  uint32_t local;           //!< EH_Rule.event.local
+  uint8_t  duplicate_id;    //!< 同じ {group. local} の rule がある場合の，重複ID
+  EH_RULE_ID rule_id;       //!< EventHandler.rules の idx
+} EH_RuleSortedIndex;
+```
+
+`src_core/System/EventManager/event_handler.h:341-351` — the `sorted_idxes` array declaration inside `EventHandler`:
+
+```c
+typedef struct
+{
+  EH_RuleTable       rule_table;                //!< EH_Rule のテーブル
+  EH_RuleSortedIndex sorted_idxes[EH_RULE_MAX]; //!< rules の二分探索用 idx
+  EH_LogTable        log_table;                 //!< EH 対応ログテーブル
+  EH_ElEventCounter  el_event_counter;          //!< EH_ElEventCounter
+  EH_ExecSettings    exec_settings;             //!< 実行時設定
+  EH_ExecInfo        exec_info;                 //!< 実行時情報
+  EH_RegisterFromCmd reg_from_cmd;              //!< コマンド経由で EH_Rule を登録するときに使う内部状態変数
+  EH_TlmInfo         tlm_info;                  //!< tlmのための情報
+} EventHandler;
+```
+
 The loop stops early only when an entry below `found_idx` carries a different group. `sorted_idxes` has `EH_RULE_MAX` entries (`src_core/System/EventManager/event_handler.h:344`), each 16 bytes (`EH_RuleSortedIndex`, `src_core/System/EventManager/event_handler.h:240-246`). Index 65535 therefore addresses the element 1,048,560 bytes past the start of the array.
 
-`src_core/System/EventManager/event_logger.h:204-216` — `EL_CORE_GROUP_EH_MATCH_RULE` is the 10th member of `EL_CORE_GROUP` and has the value 9. With the `src_user` configuration used for the reproduction, the one of the AOBC flight software repository `ut-issl/c2a-aobc`, 73 rules are registered under 20 groups, and the 22 rules of group 9 occupy the lowest indices of the sorted index. The scan therefore reaches index 0 only for this value. For every other registered group it stops at the first entry of a different group below the search hit, and a group value without a registered rule returns before the scan.
+`src_core/System/EventManager/event_logger.h:204-216` — `EL_CORE_GROUP_EH_MATCH_RULE` is the 10th member of `EL_CORE_GROUP` and has the value 9:
+
+```c
+typedef enum
+{
+  EL_CORE_GROUP_NULL = 0,             //!< 初期値 or NULL．これは 0 であることを要求 (clear で memset 0x00 をするなら)
+  EL_CORE_GROUP_EVENT_LOGGER,         //!< EL
+  EL_CORE_GROUP_MODE_MANAGER,
+  EL_CORE_GROUP_TASK_DISPATCHER,
+  EL_CORE_GROUP_APP_MANAGER,
+  EL_CORE_GROUP_TLCD_PAST_TIME,
+  EL_CORE_GROUP_TLCD_DEPLOY_BLOCK,
+  EL_CORE_GROUP_DCU,
+  EL_CORE_GROUP_EVENT_HANDLER,        //!< EH （詳細は event_handler.h 参照）
+  EL_CORE_GROUP_EH_MATCH_RULE,        //!< EH_Rule でマッチした（詳細は event_handler.h 参照）
+  EL_CORE_GROUP_EH_RESPOND_WITH_HIGHER_LEVEL_RULE,  //!< EH_Rule でマッチしたが，そのルールで対応せずに，上位のルールで対応させた（詳細は event_handler.h 参照）
+```
+
+With the `src_user` configuration used for the reproduction, the one of the AOBC flight software repository `ut-issl/c2a-aobc`, 73 rules are registered under 20 groups, and the 22 rules of group 9 occupy the lowest indices of the sorted index. The scan therefore reaches index 0 only for this value. For every other registered group it stops at the first entry of a different group below the search hit, and a group value without a registered rule returns before the scan.
 
 `src_core/System/EventManager/event_handler.c:1808-1813` — the command handler reads the first parameter and forwards it unchanged. The other five by-event-group commands at `:1816-1853` follow the same pattern:
 
@@ -61,6 +113,22 @@ void EH_init_rule_by_event_group(EL_GROUP group)
 }
 ```
 
+`src_core/System/EventManager/event_handler.c:1201-1211` — the executor calls the search function at line 1209:
+
+```c
+static void EH_exec_func_by_event_group_(EL_GROUP group,
+                                         EH_CHECK_RULE_ACK (*func)(EH_RULE_ID))
+{
+  uint16_t least_found_sorted_idx = 0;
+  uint16_t found_sorted_idx_num = 0;
+  EH_RULE_SORTED_INDEX_ACK search_ack;
+  uint16_t i;
+
+  search_ack = EH_search_rule_table_index_by_event_group_(group,
+                                                          &least_found_sorted_idx,
+                                                          &found_sorted_idx_num);
+```
+
 `src_core/TlmCmd/command_analyze.c:72-82` — the dispatcher calls the handler of a defined command code after checking only that the declared parameter length equals the length recorded for the command, 4 bytes for the six commands (`src_user/TlmCmd/command_definitions.c:357-362`). The parameter value is not inspected:
 
 ```c
@@ -75,6 +143,50 @@ if (cmd_func != NULL)
 
   return cmd_func(packet);
 }
+```
+
+`src_user/TlmCmd/command_definitions.c:357-362` — the six by-event-group commands each declare one 4-byte parameter:
+
+```c
+  cmd_table[Cmd_CODE_EH_INIT_RULE_BY_EVENT_GROUP].param_size_infos[0].packed_info.bit.first = CA_PARAM_SIZE_TYPE_4BYTE;
+  cmd_table[Cmd_CODE_EH_INIT_RULE_BY_EVENT_GROUP_FOR_MULTI_LEVEL].param_size_infos[0].packed_info.bit.first = CA_PARAM_SIZE_TYPE_4BYTE;
+  cmd_table[Cmd_CODE_EH_ACTIVATE_RULE_BY_EVENT_GROUP].param_size_infos[0].packed_info.bit.first = CA_PARAM_SIZE_TYPE_4BYTE;
+  cmd_table[Cmd_CODE_EH_INACTIVATE_RULE_BY_EVENT_GROUP].param_size_infos[0].packed_info.bit.first = CA_PARAM_SIZE_TYPE_4BYTE;
+  cmd_table[Cmd_CODE_EH_ACTIVATE_RULE_BY_EVENT_GROUP_FOR_MULTI_LEVEL].param_size_infos[0].packed_info.bit.first = CA_PARAM_SIZE_TYPE_4BYTE;
+  cmd_table[Cmd_CODE_EH_INACTIVATE_RULE_BY_EVENT_GROUP_FOR_MULTI_LEVEL].param_size_infos[0].packed_info.bit.first = CA_PARAM_SIZE_TYPE_4BYTE;
+```
+
+`src_core/TlmCmd/command_dispatcher.c:124-127` — inside `CDIS_dispatch_command`, each queued command is executed through `PH_dispatch_command`:
+
+```c
+  // 実行時情報を記録しつつコマンドを実行
+  cdis->prev.time    = TMGR_get_master_clock();
+  cdis->prev.code    = CCP_get_id(&packet_);
+  cdis->prev.cmd_ret = PH_dispatch_command(&packet_);
+```
+
+`src_core/TlmCmd/packet_handler.c:239-243` — `PH_dispatch_command` passes commands addressed to this OBC to `CA_execute_cmd`:
+
+```c
+  if (CCP_get_apid(packet) == CCP_APID_TO_ME)
+  {
+    // 自分宛てのコマンドの場合は対応処理を呼び出し。
+    return CA_execute_cmd(packet);
+  }
+```
+
+`src_core/System/EventManager/event_handler.c:14` and `:1855` — the event handler, including the six commands, is compiled only when `EL_IS_ENABLE_TLOG` is defined:
+
+```c
+#ifdef EL_IS_ENABLE_TLOG
+...
+#endif  // EL_IS_ENABLE_TLOG
+```
+
+`src_user/Settings/System/event_logger_params.h:46` — the same `src_user` configuration defines `EL_IS_ENABLE_TLOG`:
+
+```c
+#define EL_IS_ENABLE_TLOG
 ```
 
 Ground-station commands reach `CA_execute_cmd` through `PH_dispatch_command` (`src_core/TlmCmd/packet_handler.c:242`), which `CDIS_dispatch_command` calls for each command queued for the dispatcher (`src_core/TlmCmd/command_dispatcher.c:127`). The event handler, including the six commands, is compiled only when `EL_IS_ENABLE_TLOG` is defined (`src_core/System/EventManager/event_handler.c:14`, `:1855`); the same `src_user` configuration defines it (`src_user/Settings/System/event_logger_params.h:46`). Line numbers refer to the core sources at the version in the Overview and to the `src_user` files of that configuration; the GDB output below cites the same line numbers.

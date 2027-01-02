@@ -41,7 +41,26 @@ for(uint16_t i = 0; i < size; i++) {
 if(!C_ASSERT(((sum2 << 8) | sum1) == 0) == true)  { return SATR_CRC_ERROR; }
 ```
 
-`core/su_mnlp.h:186-193` — the scanned destination storage is `file_load_buf[SU_MAX_FILE_SIZE]`, with `SU_MAX_FILE_SIZE` equal to 2048.
+`core/su_mnlp.h:186-193` — the scanned destination storage is `file_load_buf[SU_MAX_FILE_SIZE]`:
+
+```c
+typedef struct{
+    science_unit_script_header scr_header;
+    science_unit_script_time_table tt_header;
+    science_unit_script_sequence seq_header;
+    uint8_t file_load_buf[SU_MAX_FILE_SIZE];    /*where the data will be kept after loading*/
+    uint8_t valid_str;  /*a script is valid_str(uctural) if it have passed the checksums checks*/
+    uint8_t valid_logi; /*a script is valid_logi(cal) if it is to be scheduled for execution by su scheduler*/
+}science_unit_script_inst;
+```
+
+`core/su_mnlp.h:16` — `SU_MAX_FILE_SIZE` is 2048:
+
+```c
+#define SU_MAX_FILE_SIZE 2048
+```
+
+The scanned destination storage is `file_load_buf[SU_MAX_FILE_SIZE]`, with `SU_MAX_FILE_SIZE` equal to 2048.
 
 ### PoC
 

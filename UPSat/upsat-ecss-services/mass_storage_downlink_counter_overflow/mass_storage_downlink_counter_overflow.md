@@ -35,7 +35,22 @@ The explicit `(void *)` cast conceals the pointer-type mismatch from the compile
 res = mass_storage_downlinkFile(sid, tfile, &temp_pkt->data[size + 2], &fsize);
 ```
 
-`services/mass_storage_service.c:182-190` — ST[15] subtype 9 reaches this API after extracting the file number and count. For the reproduced SCHS request, `num=1` satisfies the caller's range check.
+`services/mass_storage_service.c:182-190` — ST[15] subtype 9 reaches this API after extracting the file number and count:
+
+```c
+    } else if(pkt->ser_subtype == TC_MS_DOWNLINK) {
+
+        uint16_t file;
+
+        cnv8_16(&pkt->data[1], &file);
+        uint8_t num = pkt->data[3];
+        for(uint8_t i = 0; i < MAX_F_RETRIES; i++) {
+            if((res = mass_storage_downlink_api(pkt, sid, file, num)) != SATRF_LOCKED) { break; }
+            HAL_sys_delay(1);
+        }
+```
+
+For the reproduced SCHS request, `num=1` satisfies the caller's range check.
 
 ### PoC
 

@@ -327,6 +327,20 @@ for(i=0; sizeof(pwh)-1; i++) {
 ngham_TxPktGen(&ngham_packet, pkt_pl, 1+7+7+sizeof(pwh)-1);
 ```
 
+`obdh/firmware/src/communications_task.c:992-1000` — the handler declares the packet buffers and the 16-bit loop index `i` at line 1000:
+
+```c
+    NGHam_TX_Packet ngham_packet;
+    uint8_t ngham_pkt_str[95];
+    uint16_t ngham_pkt_str_len;
+    uint8_t pkt_pl[35];
+
+    // Packet ID
+    pkt_pl[0] = 0x1E;
+
+    uint16_t i = 0;
+```
+
 The string has 15 visible characters plus its terminating NUL, so `sizeof(pwh)` is 16. The condition `sizeof(pwh)-1` is always 15. After the 15 valid character elements at indices 0 through 14 and the terminator at index 15, incrementing `i` makes the next iteration read `pwh[16]`. The index `i` was declared as `uint16_t` at `communications_task.c:1000`; it increments and wraps rather than reaching a loop bound.
 
 The destination expression `pkt_pl[i+1+7+7]` is also unbounded, but the reported sanitizer stop occurs on the source read at `pwh[i]` before a separate destination-write report.
@@ -426,6 +440,20 @@ for(i=0; sizeof(ays)-1; i++) {
 }
 
 ngham_TxPktGen(&ngham_packet, pkt_pl, 1+7+7+sizeof(ays)-1);
+```
+
+`obdh/firmware/src/communications_task.c:944-952` — the handler declares the packet buffers and the 16-bit index `i` at line 952:
+
+```c
+    NGHam_TX_Packet ngham_packet;
+    uint8_t ngham_pkt_str[95];
+    uint16_t ngham_pkt_str_len;
+    uint8_t pkt_pl[35];
+
+    // Packet ID
+    pkt_pl[0] = 0x1F;
+
+    uint16_t i = 0;
 ```
 
 `ays` contains 13 visible characters and a terminating NUL, so `sizeof(ays)` is 14 and the loop condition is always 13. Indices 0 through 12 are the visible characters and index 13 is the terminator; the following iteration reads `ays[14]`. The index is the same `uint16_t i` declared at `communications_task.c:952`, so it continues incrementing and wrapping instead of satisfying an index-based termination condition.

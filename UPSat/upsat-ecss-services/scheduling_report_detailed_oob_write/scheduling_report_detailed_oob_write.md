@@ -17,7 +17,30 @@ A vulnerability was identified in the detailed-schedule-report handler of the UP
 cnv8_16LE(&sche_tc_buffer[f_s], &sch_mem_pool.sc_mem_array[s].tc_pck.len);
 ```
 
-`f_s` is 24 at this point. The record originates from an ST[15]/14 upload, which stores the frame payload under the scheduling-store path without content or length validation (`services/mass_storage_service.c:193-201`; the size sanity check at `:366` is commented out), so the stored length is attacker-controlled.
+`f_s` is 24 at this point. The record originates from an ST[15]/14 upload, which stores the frame payload under the scheduling-store path without content or length validation. `services/mass_storage_service.c:193-201` — the upload path:
+
+```c
+} else if(pkt->ser_subtype == TC_MS_UPLINK) {
+
+    uint16_t size = pkt->len - 3;
+    uint16_t file = 0;
+
+    cnv8_16(&pkt->data[1], &file);
+
+    res = mass_storage_storeFile(sid, 0,&pkt->data[3], &size);
+
+} else { 
+    res = SATR_ERROR;
+}
+```
+
+`services/mass_storage_service.c:366` — the size sanity check is commented out:
+
+```c
+//if(!C_ASSERT(*size > 0 && *size < _MAX_SS) == true) { return SATR_ERROR; }
+```
+
+With that check disabled, the stored length is attacker-controlled.
 
 `services/scheduling_service.c:254-289` — the detailed-report handler writes ten metadata bytes into the packet's data area (`:265-282`, `base` reaching 10) and then copies the record body with the stored length as the only bound:
 
@@ -28,11 +51,78 @@ for(uint16_t p=0;p<sch_mem_pool.sc_mem_array[i].tc_pck.len;p++){
 }
 ```
 
-One offset is skipped (`:287`) and `verification_state` is written at `11+len` (`:288`), after which `pkt->len = base` (`:289`). Nothing compares `base` with the capacity of `pkt->data`.
+`services/scheduling_service.c:287-289` — one offset is skipped, `verification_state` is written at `11+len`, after which `pkt->len = base`:
 
-`core/pkt_pool.h:9` and `core/pkt_pool.c:7-22` — `PKT_NORMAL` is 198, and `get_pkt(PKT_NORMAL)` returns an entry of the single static pool structure whose `data` pointer targets one 198-byte row of `pkt_pool.data[16][MAX_PKT_DATA]` (`core/pkt_pool.c:100`). The handler takes the reporting packet at `services/scheduling_service.c:135`; writes beyond row offset 197 land inside the same global object, in the data buffer of the adjacent pool entry.
+```c
+base+=1;
+pkt->data[base] = sch_mem_pool.sc_mem_array[i].tc_pck.verification_state;
+pkt->len = base;
+```
 
-`services/scheduling_service.c:262-263` — the report filter matches only `app_id == apid && seq_count == seqcnt`. The load-time XOR checksum runs after all fields are already stored in the pool and merely sets the slot's `pos_taken`/`enabled` flags (`:677-684`), so a record that fails the checksum is equally reportable, and no prior enable command is required.
+Nothing compares `base` with the capacity of `pkt->data`.
+
+`core/pkt_pool.h:9` — `PKT_NORMAL` is 198:
+
+```c
+#define PKT_NORMAL  198   /*MAX_PKT_DATA*/
+```
+
+`core/pkt_pool.c:7-22` — the single static pool structure stores the packet data in one 198-byte row per entry:
+
+```c
+struct _pkt_pool{
+    tc_tm_pkt pkt[POOL_PKT_SIZE];
+    uint8_t free[POOL_PKT_SIZE];
+    uint32_t time[POOL_PKT_SIZE];
+    uint8_t data[POOL_PKT_SIZE][MAX_PKT_DATA];
+    uint32_t time_delta[POOL_PKT_SIZE];
+
+    tc_tm_pkt pkt_ext[POOL_PKT_EXT_SIZE];
+    uint8_t free_ext[POOL_PKT_EXT_SIZE];
+    uint32_t time_ext[POOL_PKT_EXT_SIZE];
+    uint8_t data_ext[POOL_PKT_EXT_SIZE][MAX_PKT_EXT_DATA];
+    uint32_t time_delta_ext[POOL_PKT_EXT_SIZE];
+
+};
+
+static struct _pkt_pool pkt_pool;
+```
+
+`core/pkt_pool.c:100` — each pool entry's `data` pointer targets one 198-byte row of `pkt_pool.data[16][MAX_PKT_DATA]`:
+
+```c
+pkt_pool.pkt[i].data = &pkt_pool.data[i][0];
+```
+
+`services/scheduling_service.c:135` — the handler takes the reporting packet from the pool:
+
+```c
+tc_tm_pkt *sch_rep_d_pkt = get_pkt(PKT_NORMAL);
+```
+
+Writes beyond row offset 197 land inside the same global object, in the data buffer of the adjacent pool entry.
+
+`services/scheduling_service.c:262-263` — the report filter matches only `app_id == apid && seq_count == seqcnt`:
+
+```c
+if(sch_mem_pool.sc_mem_array[i].app_id == apid &&
+   sch_mem_pool.sc_mem_array[i].seq_count == seqcnt){
+```
+
+`services/scheduling_service.c:677-684` — the load-time XOR checksum runs after all fields are already stored in the pool and merely sets the slot's `pos_taken`/`enabled` flags:
+
+```c
+if( l_chk == chk && chk!= 0x0 ){
+    sch_mem_pool.sc_mem_array[s].pos_taken = true;
+    sch_mem_pool.sc_mem_array[s].enabled = true;
+}
+else{ 
+    sch_mem_pool.sc_mem_array[s].pos_taken = false;
+    sch_mem_pool.sc_mem_array[s].enabled = false;
+}
+```
+
+A record that fails the checksum is equally reportable, and no prior enable command is required.
 
 ### PoC
 

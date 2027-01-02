@@ -35,7 +35,60 @@ uint8_t innerd_tc_data[SC_MAX_STORED_SCHEDULES][MAX_PKT_LEN];
 uint8_t sche_tc_buffer[MAX_PKT_LEN+14+1];
 ```
 
-`services/mass_storage_service.c:600-631` — `mass_storage_schedule_load_api()` reads the selected SCHS record into that buffer. The copy loop does not use the returned record size as a bound.
+`services/mass_storage_service.c:600-631` — `mass_storage_schedule_load_api()` reads the selected SCHS record into that buffer:
+
+```c
+SAT_returnState mass_storage_schedule_load_api(MS_sid sid, uint32_t sch_number, uint8_t *buf) {
+
+    FIL fp;
+    FRESULT res;
+    uint8_t path[MS_MAX_PATH];
+    uint16_t size = 0;
+
+    if(!C_ASSERT(MS_data.enabled == true) == true) { return SATR_SD_DISABLED; }
+    if(!C_ASSERT( sid == SCHS) == true) { return SATR_INV_STORE_ID; }
+    if(!C_ASSERT( sch_number <= 14 ) == true) { return SATR_INV_STORE_ID; }
+    
+    snprintf((char*)path, MS_MAX_PATH, "%s//%d", MS_SCHS, sch_number);
+    
+    for(uint8_t i = 0; i < MAX_F_RETRIES; i++) {
+        res = f_open(&fp, (char*)path, FA_OPEN_EXISTING | FA_READ); //!= FR_OK) { MS_ERR(res);}
+        if(res != FR_OK) { 
+            HAL_sys_delay(1);
+            continue;
+        }        
+        res = f_read(&fp, buf, MS_MAX_SU_FILE_SIZE, (void *)&size);
+        f_close(&fp);
+        if(res == FR_OK) {
+            break;
+        }
+        HAL_sys_delay(1);
+    }
+    
+    if(res != FR_OK)    { MS_ERR(res); }
+    else if(size == 0)  { return SATR_ERROR; } 
+    
+    return SATR_OK;
+}
+```
+
+The copy loop does not use the returned record size as a bound.
+
+`services/scheduling_service.c:670-680` — the XOR verification:
+
+```c
+uint8_t l_chk = sche_tc_buffer[f_s];
+
+uint8_t chk = 0;
+for(uint16_t l=0;l<f_s-1;l++){
+    chk = chk ^ sche_tc_buffer[l];
+}
+
+if( l_chk == chk && chk!= 0x0 ){
+    sch_mem_pool.sc_mem_array[s].pos_taken = true;
+    sch_mem_pool.sc_mem_array[s].enabled = true;
+}
+```
 
 The XOR verification at `scheduling_service.c:670-680` runs after the payload copy, so an invalid checksum cannot prevent the out-of-bounds accesses.
 

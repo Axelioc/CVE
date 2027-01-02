@@ -42,6 +42,20 @@ for(i=0; sizeof(ays)-1; i++) {
 ngham_TxPktGen(&ngham_packet, pkt_pl, 1+7+7+sizeof(ays)-1);
 ```
 
+`obdh/firmware/src/communications_task.c:944-952` — the handler declares the packet buffers and the 16-bit index `i` at line 952:
+
+```c
+    NGHam_TX_Packet ngham_packet;
+    uint8_t ngham_pkt_str[95];
+    uint16_t ngham_pkt_str_len;
+    uint8_t pkt_pl[35];
+
+    // Packet ID
+    pkt_pl[0] = 0x1F;
+
+    uint16_t i = 0;
+```
+
 `ays` contains 13 visible characters and a terminating NUL, so `sizeof(ays)` is 14 and the loop condition is always 13. Indices 0 through 12 are the visible characters and index 13 is the terminator; the following iteration reads `ays[14]`. The index is the same `uint16_t i` declared at `communications_task.c:952`, so it continues incrementing and wrapping instead of satisfying an index-based termination condition.
 
 The write through `pkt_pl[i+1+7+7]` has the same missing bound, but the sanitizer report stops at the source read from `ays[i]`.

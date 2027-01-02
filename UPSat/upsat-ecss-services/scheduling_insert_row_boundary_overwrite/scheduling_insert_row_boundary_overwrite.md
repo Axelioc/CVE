@@ -30,7 +30,38 @@ if(!C_ASSERT(pkt->len == size - ECSS_HEADER_SIZE - 1) == true) { ... }
 pkt->len = pkt->len - ECSS_DATA_HEADER_SIZE - ECSS_CRC_SIZE + 1;
 ```
 
-`services/scheduling_service.c:866-870` — the copy writes the normalized length of attacker-chosen bytes starting at the slot's record row; rows beyond the target slot belong to adjacent pool slots whose stored records are overwritten when their turn comes. `services/scheduling_service.c:894-951` — every gate on the insert path (scheduling fields, identity freshness, embedded checksum and format fields, service-table entry) is satisfied by the same frame.
+`services/scheduling_service.c:866-870` — the copy writes the normalized length of attacker-chosen bytes starting at the slot's record row:
+
+```c
+for(int i = 0; i < pkt->len; i++) {
+    pkt->data[i] = buf[ECSS_DATA_OFFSET+i];
+}
+```
+
+Rows beyond the target slot belong to adjacent pool slots whose stored records are overwritten when their turn comes.
+
+`services/scheduling_service.c:894-951` — every gate on the insert path (scheduling fields, identity freshness, embedded checksum and format fields, service-table entry) is satisfied by the same frame:
+
+```c
+if (!C_ASSERT((*sc_pkt).num_of_sch_tc == 1) == true) {
+
+    return SATR_SCHS_NMR_OF_TC_INVLD;
+}
+...
+if (!C_ASSERT((*sc_pkt).sch_evt < LAST_EVENTTIME) == true) {
+
+    return SATR_SCHS_RLS_TT_ID_INVLD;
+}
+...
+(*sc_pkt).app_id = (TC_TM_app_id)tc_pkt->data[offset + 1];
+if (!C_ASSERT((*sc_pkt).app_id < LAST_APP_ID) == true){
+    return SATR_PKT_ILLEGAL_APPID;
+}
+...
+if(check_existing((*sc_pkt).app_id, (*sc_pkt).seq_count)){ 
+    SYSVIEW_PRINT("SCHS PKT REJECTED, ALREADY EXISTS");
+    return SATR_SCHS_INTRL_LGC_ERR; }
+```
 
 ### PoC
 

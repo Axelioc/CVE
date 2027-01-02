@@ -26,11 +26,54 @@ res = f_read(&fp, buf, MS_MAX_SU_FILE_SIZE, (void *)&size);
 f_close(&fp);
 ```
 
-`services/mass_storage_service.c:32` — `MS_MAX_SU_FILE_SIZE` is 2048, roughly nine times the destination size. The first slot (`s=0`) is read immediately after the upload, before any record validation.
+`services/mass_storage_service.c:32` — `MS_MAX_SU_FILE_SIZE` is defined as 2048:
 
-`services/mass_storage_service.c:193-201` — the upload path: an ST[15]/14 frame with store id 13 takes the frame payload as the file content (`size = pkt->len - 3`) and `mass_storage_storeFile()` writes it unchanged to the store's slot file; the size sanity check at `:366` is commented out, so any payload within the frame limit is stored.
+```c
+#define MS_MAX_SU_FILE_SIZE     2048 //2k
+```
 
-`services/scheduling_service.c:664-674` — the record parse that follows reads the buffer with the stored length as its bound (payload copy `:665`, verification state `:668`, checksum byte `:670`, checksum accumulation `:674`), which turns an overlong file into out-of-bounds reads on the same global buffer.
+This is roughly nine times the destination size. The first slot (`s=0`) is read immediately after the upload, before any record validation.
+
+`services/mass_storage_service.c:193-201` — the upload path: an ST[15]/14 frame with store id 13 takes the frame payload as the file content (`size = pkt->len - 3`) and `mass_storage_storeFile()` writes it unchanged to the store's slot file:
+
+```c
+    } else if(pkt->ser_subtype == TC_MS_UPLINK) {
+
+        uint16_t size = pkt->len - 3;
+        uint16_t file = 0;
+
+        cnv8_16(&pkt->data[1], &file);
+
+        res = mass_storage_storeFile(sid, 0,&pkt->data[3], &size);
+```
+
+`services/mass_storage_service.c:366` — the size sanity check is commented out:
+
+```c
+    //if(!C_ASSERT(*size > 0 && *size < _MAX_SS) == true) { return SATR_ERROR; }
+```
+
+Any payload within the frame limit is therefore stored.
+
+`services/scheduling_service.c:664-674` — the record parse that follows reads the buffer with the stored length as its bound (payload copy `:665`, verification state `:668`, checksum byte `:670`, checksum accumulation `:674`):
+
+```c
+            uint16_t i = 0;
+            for(;i<sch_mem_pool.sc_mem_array[s].tc_pck.len;i++){
+                sch_mem_pool.sc_mem_array[s].tc_pck.data[i] = sche_tc_buffer[f_s];
+                f_s+=1;
+            }
+            sch_mem_pool.sc_mem_array[s].tc_pck.verification_state = (SAT_returnState) sche_tc_buffer[f_s];
+            f_s+=1;
+            uint8_t l_chk = sche_tc_buffer[f_s];
+            
+            uint8_t chk = 0;
+            for(uint16_t l=0;l<f_s-1;l++){
+                chk = chk ^ sche_tc_buffer[l];
+            }
+```
+
+This turns an overlong file into out-of-bounds reads on the same global buffer.
 
 ### PoC
 

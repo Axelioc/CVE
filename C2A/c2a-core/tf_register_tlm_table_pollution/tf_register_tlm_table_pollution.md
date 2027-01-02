@@ -30,6 +30,14 @@ CCP_CmdRet Cmd_TF_REGISTER_TLM(const CommonCmdPacket* packet)
 }
 ```
 
+`TlmCmd/telemetry_frame.h:11-13` — the telemetry table capacity:
+
+```c
+#define TF_TLM_PAGE_SIZE (64)                                    //!< テレメテーブルの1テレメトリパケット(=1ページ)に格納されるテレメ数
+#define TF_TLM_PAGE_MAX  (4)                                     //!< テレメテーブルページ数（ページネーション用）
+#define TF_MAX_TLMS      (TF_TLM_PAGE_SIZE * TF_TLM_PAGE_MAX)    //!< テレメテーブルサイズ．すなわち登録できる最大テレメ数
+```
+
 `TF_MAX_TLMS` is 256 (`TlmCmd/telemetry_frame.h:11-13`), so the check at line 114 only confines the index to the table. Nothing constrains `tlm_func`: there is no value or range validation, no restriction to in-image addresses, and the only comment in the handler (line 116) addresses the index bound. The write succeeds and the command is acknowledged with `CCP_EXEC_SUCCESS`.
 
 `src_user/TlmCmd/command_definitions.c:102` — the command is placed in the ground command table:
@@ -38,7 +46,48 @@ CCP_CmdRet Cmd_TF_REGISTER_TLM(const CommonCmdPacket* packet)
   cmd_table[Cmd_CODE_TF_REGISTER_TLM].cmd_func = Cmd_TF_REGISTER_TLM;
 ```
 
-with `Cmd_CODE_TF_REGISTER_TLM = 0x0059` (`src_user/TlmCmd/command_definitions.h:100`) and its two parameters declared as 1 byte and 4 bytes (`src_user/TlmCmd/command_definitions.c:363-364`). The example command database shipped with the core describes the command only as "テレメトリ登録コマンド" (a telemetry registration command; `src_core/Examples/minimum_user/src/src_user/Settings/TlmCmd/DataBase/CMD_DB/SAMPLE_MOBC_CMD_DB_CMD_DB.csv`). On dispatch, `TlmCmd/packet_handler.c:242` hands ground packets to `CA_execute_cmd`, which at `TlmCmd/command_analyze.c:81` invokes the table entry (`return cmd_func(packet);`).
+`src_user/TlmCmd/command_definitions.h:100` — the command code:
+
+```c
+  Cmd_CODE_TF_REGISTER_TLM = 0x0059,
+```
+
+`src_user/TlmCmd/command_definitions.c:363-364` — its two parameters are declared as 1 byte and 4 bytes:
+
+```c
+  cmd_table[Cmd_CODE_TF_REGISTER_TLM].param_size_infos[0].packed_info.bit.first = CA_PARAM_SIZE_TYPE_1BYTE;
+  cmd_table[Cmd_CODE_TF_REGISTER_TLM].param_size_infos[0].packed_info.bit.second = CA_PARAM_SIZE_TYPE_4BYTE;
+```
+
+The example command database shipped with the core describes the command only as "テレメトリ登録コマンド" (a telemetry registration command; `src_core/Examples/minimum_user/src/src_user/Settings/TlmCmd/DataBase/CMD_DB/SAMPLE_MOBC_CMD_DB_CMD_DB.csv`).
+
+`TlmCmd/packet_handler.c:239-243` — ground packets addressed to this OBC are handed to `CA_execute_cmd`:
+
+```c
+  if (CCP_get_apid(packet) == CCP_APID_TO_ME)
+  {
+    // 自分宛てのコマンドの場合は対応処理を呼び出し。
+    return CA_execute_cmd(packet);
+  }
+```
+
+`TlmCmd/command_analyze.c:70-82` — `CA_execute_cmd` invokes the table entry (`return cmd_func(packet);` at line 81):
+
+```c
+  cmd_func = command_analyze->cmd_table[cmd_code].cmd_func;
+
+  if (cmd_func != NULL)
+  {
+    // ここで最低限のパラメタ長チェックをするが， bct_id_t など，内部定義を使っているものは各コマンド内部でもアサーションすること
+    uint16_t param_len = CCP_get_param_len(packet);
+    if (CA_ckeck_cmd_param_len(cmd_code, param_len) != CA_ACK_OK)
+    {
+      return CCP_make_cmd_ret(CCP_EXEC_ILLEGAL_LENGTH, (uint32_t)cmd_code);
+    }
+
+    return cmd_func(packet);
+  }
+```
 
 `TlmCmd/telemetry_generator.c:139-147` — the generation command (`Cmd_CODE_TG_GENERATE_TLM = 0x0015`, `src_user/TlmCmd/command_definitions.h:32`) forwards the telemetry ID to the generator:
 
@@ -54,7 +103,16 @@ CCP_CmdRet Cmd_TG_GENERATE_TLM(const CommonCmdPacket* packet)
 }
 ```
 
-`TG_generate_tlm_` requests the telemetry contents at `TlmCmd/telemetry_generator.c:237`, and `TlmCmd/telemetry_frame.c:24-29` performs the indirect call through the table entry:
+`TlmCmd/telemetry_generator.c:237-240` — `TG_generate_tlm_` requests the telemetry contents:
+
+```c
+  ack = TF_generate_contents(tlm_id,
+                             TG_ctp_.packet,
+                             &packet_len,
+                             TSP_MAX_LEN);
+```
+
+`TlmCmd/telemetry_frame.c:24-29` — the indirect call through the table entry:
 
 ```c
   TF_TLM_FUNC_ACK (*tlm_func)(uint8_t*, uint16_t*, uint16_t) = telemetry_frame->tlm_table[tlm_id].tlm_func;

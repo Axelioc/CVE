@@ -40,7 +40,49 @@ SAT_returnState mass_storage_delete_api(MS_sid sid, uint16_t to, MS_mode mode) {
 
 The dereference occurs before the later `to <= files_num` assertion, so `to=0` does not avoid it. No existing photo or nonzero deletion count is required.
 
-`services/mass_storage_service.c:127-163` — the ST[15] delete branch extracts `sid`, `to` and `mode` from the command payload and calls `mass_storage_delete_api()`. `FOTOS` is 12, and the reproduced mode value 1 is not `DELETE_ALL` (7).
+`services/mass_storage_service.c:127-163` — the ST[15] delete branch extracts `sid`, `to` and `mode` from the command payload and calls `mass_storage_delete_api()`:
+
+```c
+    } else if(pkt->ser_subtype == TC_MS_DELETE) {
+
+        trace_MS_DEL_START();
+
+        uint16_t to;
+        MS_mode mode;
+        mode = pkt->data[1];
+
+        if(sid <= SU_SCRIPT_7) {
+
+            for(uint8_t i = 0; i < MAX_F_RETRIES; i++) {
+                if((res = mass_storage_delete_su_scr(sid)) != SATRF_LOCKED) { break; }
+                HAL_sys_delay(1);
+            }
+
+        } else if(mode == HARD_DELETE) {
+
+            if(sid == SRAM) {
+                res = sram_hard_delete();
+            } else {
+                for(uint8_t i = 0; i < MAX_F_RETRIES; i++) {
+                    if((res = mass_storage_hard_delete(sid)) != SATRF_LOCKED) { break; }
+                    HAL_sys_delay(1);
+                }
+            }
+        } else if(mode == FATFS_RESET) {
+
+            res = mass_storage_FATFS_RESET();
+
+        } else {
+
+
+            cnv8_16(&pkt->data[2], &to);
+
+            res = mass_storage_delete_api(sid, to, mode);
+
+        }
+```
+
+`FOTOS` is 12, and the reproduced mode value 1 is not `DELETE_ALL` (7).
 
 ### PoC
 

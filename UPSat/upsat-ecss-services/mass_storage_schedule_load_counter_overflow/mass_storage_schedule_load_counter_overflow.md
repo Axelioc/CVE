@@ -26,7 +26,29 @@ f_close(&fp);
 FRESULT f_read (FIL* fp, void* buff, UINT btr, UINT* br);
 ```
 
-`services/scheduling_service.c:149-150` and `:606-615` — ST[11] subtype 22 calls `scheduling_service_load_schedules()`, which calls `mass_storage_schedule_load_api()` for each stored schedule. The first record, `s=0`, reaches `:619` after the file opens and before any record-length validation in the caller.
+`services/scheduling_service.c:149-150` — ST[11] subtype 22 calls `scheduling_service_load_schedules()`:
+
+```c
+        case SCHS_LOAD_SCHEDULES: /*Load TCs from permanent storage*/
+            exec_state = scheduling_service_load_schedules();
+```
+
+`services/scheduling_service.c:606-615` — the loader calls `mass_storage_schedule_load_api()` for each stored schedule:
+
+```c
+SAT_returnState scheduling_service_load_schedules(){
+
+    SAT_returnState state = SATR_ERROR;
+    
+    for(uint8_t s=0;s<SC_MAX_STORED_SCHEDULES;s++){
+
+        memset(sche_tc_buffer,0x00,MAX_PKT_LEN+14+1);
+        state = mass_storage_schedule_load_api(SCHS, s, sche_tc_buffer);
+
+        if( state == SATR_OK){
+```
+
+The first record, `s=0`, reaches `:619` after the file opens and before any record-length validation in the caller.
 
 ### PoC
 

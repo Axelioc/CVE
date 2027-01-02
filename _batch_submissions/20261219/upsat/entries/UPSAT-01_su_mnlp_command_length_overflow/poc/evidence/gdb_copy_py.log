@@ -5,10 +5,10 @@ Terminal features will not be available.  Consider setting TERM variable to your
 [31m[1mpwndbg: [0m[31m[0m[91mcreated 13 GDB functions (can be used with print/break). Type [35mhelp function[0m[91m to see them.[0m
 Breakpoint 1 at 0x42a2: file core/su_mnlp.c, line 717.
 Breakpoint 2 at 0x42e9: file core/su_mnlp.c, line 720.
-Breakpoint 3 at 0x137f: file /tmp/review_f08_narrow_20261216/replay_f08.c, line 23.
+Breakpoint 3 at 0x137f: file poc/replay_su_next_cmd.c, line 23.
 [Thread debugging using libthread_db enabled]
 Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
-REPLAY file=/tmp/review_f08_narrow_20261216/inputs/len255_tu.seq.bin bytes=328
+REPLAY file=poc/inputs/len255_tu.seq.bin bytes=328
 SINK HAL_obc_SD_ON
 INIT rc=6
 STATE after_init active=0 last=0 service=0 script_sched=1 valid_str=0 valid_logi=0 cached_len=0 file0_1=0000 cmd253_256=00000000 ss_ptr=0

@@ -184,7 +184,18 @@ for (ModuleIdx = 0; ModuleIdx < SBN_AppData.ConfTbl->ProtocolCnt; ModuleIdx++)
 }
 ```
 
-`ProtocolCnt` is an `8`-bit field in the configuration table. SBN registers the table with a NULL validation callback at `sbn_app.c:1429-1433`, and the table service does not impose the SBN-specific module-count limit.
+`apps/sbn/fsw/src/sbn_app.c:1429-1433` — SBN registers the configuration table with a NULL validation callback:
+
+```c
+    if ((Status = CFE_TBL_Register(&SBN_AppData.ConfTblHandle,
+                                   "SBN_ConfTbl",
+                                   sizeof(SBN_ConfTbl_t),
+                                   CFE_TBL_OPT_DEFAULT,
+                                   NULL))
+        != CFE_SUCCESS)
+```
+
+`ProtocolCnt` is an `8`-bit field in the configuration table, and the table service does not impose the SBN-specific module-count limit.
 
 The 9th iteration also has a table-layout constraint: the configuration structure stores `8` complete protocol entries before `ProtocolCnt`. Index 8 therefore reads a 102-byte alias region beginning at the count field and continuing into padding and the first filter entry, rather than a separate 9th protocol entry. The PoC places a valid `SBN_UDP_Ops` symbol and base EID in that aliased region and sets `FilterCnt=0` and `PeerCnt=0`. Entries 0–8 must all load and initialize before the out-of-bounds stores are reached.
 

@@ -17,7 +17,7 @@ A vulnerability was identified in the schedule-insert handler of the UPSat upsat
 return copy_inner_tc( &(tc_pkt->data[14]), &((*sc_pkt).tc_pck), (uint16_t) tc_pkt->len - 14);
 ```
 
-`services/scheduling_service.c:814-820` — the only length relation enforced is the consistency check; the normalization that follows has no lower bound:
+`services/scheduling_service.c:816-820` — the only length relation enforced is the consistency check; the normalization that follows has no lower bound:
 
 ```c
 if(!C_ASSERT(pkt->len == size - ECSS_HEADER_SIZE - 1) == true) {
@@ -27,7 +27,26 @@ if(!C_ASSERT(pkt->len == size - ECSS_HEADER_SIZE - 1) == true) {
 pkt->len = pkt->len - ECSS_DATA_HEADER_SIZE - ECSS_CRC_SIZE + 1;
 ```
 
-For a 25-byte payload the size argument is 11, the consistent inner length is 4, and the subtraction wraps `pkt->len` to 65535. The value 25 is the only payload length that reaches this point with a controlled wrapped length: payloads below 25 are rejected because the checksum helper leaves its output word unwritten for arguments below ten (`services/service_utilities.c:124`), and payloads of 26 or more do not wrap.
+For a 25-byte payload the size argument is 11, the consistent inner length is 4, and the subtraction wraps `pkt->len` to 65535.
+
+`services/service_utilities.c:121-132` — the checksum helper used by `copy_inner_tc()`:
+
+```c
+SAT_returnState checkSum(const uint8_t *data, const uint16_t size, uint8_t *res_crc) {
+
+    if(!C_ASSERT(data != NULL && size != 0) == true)                         { return SATR_ERROR; }
+    if(!C_ASSERT(size > TC_MIN_PKT_SIZE-3 && size < MAX_PKT_SIZE-2) == true) { return SATR_ERROR; }
+
+    *res_crc = 0;
+    for(int i=0; i<=size; i++){
+        *res_crc = *res_crc ^ data[i];
+    }
+
+    return SATR_OK;
+}
+```
+
+The value 25 is the only payload length that reaches this point with a controlled wrapped length: payloads below 25 are rejected because the checksum helper leaves its output word unwritten for arguments below ten, and payloads of 26 or more do not wrap.
 
 `services/scheduling_service.c:866-870` — the copy loop writes and reads with the wrapped length:
 
@@ -37,9 +56,55 @@ for(int i = 0; i < pkt->len; i++) {
 }
 ```
 
-`pkt->data` points at one 210-byte row of the scheduling pool's record storage (`services/scheduling_service.c:51`), and `buf` points into the source packet's data area; the copy writes 65535 bytes starting at the row and reads the same count starting at offset 10 of the source buffer, corrupting everything after the record row in memory.
+`services/scheduling_service.c:50-51` — `pkt->data` points at one 210-byte row of the scheduling pool's record storage:
 
-`services/scheduling_service.c:894-951` — every gate on the insert path is satisfied by values carried in the same frame: `sub_schedule_id==1`, `num_of_sch_tc==1`, both interlock ids `==0`, `assmnt_type==1`, `sch_evt` below the event-type limit, an execution timeout above the minimum, `app_id` below 8, a fresh (app_id, seq_count) identity, and the embedded frame's own XOR checksum, version, PUS, security-header, ack and sequence-flag fields; the embedded service type/subtype pair (15/14) is an accepted table entry. The insert path marks the pool slot as taken (`:950-951`) before the copy runs, so the wrapped write executes unconditionally.
+```c
+        sch_mem_pool.sc_mem_array[s].tc_pck.data 
+                         = sch_mem_pool.innerd_tc_data[s];
+```
+
+`services/scheduling_service.h:153` — the rows are `MAX_PKT_LEN` (210) bytes each:
+
+```c
+    uint8_t innerd_tc_data[SC_MAX_STORED_SCHEDULES][MAX_PKT_LEN];
+```
+
+`buf` points into the source packet's data area; the copy writes 65535 bytes starting at the row and reads the same count starting at offset 10 of the source buffer, corrupting everything after the record row in memory.
+
+`services/scheduling_service.c:894-951` — every gate on the insert path is satisfied by values carried in the same frame:
+
+```c
+    (*sc_pkt).num_of_sch_tc = tc_pkt->data[1];
+    if (!C_ASSERT((*sc_pkt).num_of_sch_tc == 1) == true) {
+
+        return SATR_SCHS_NMR_OF_TC_INVLD;
+    }
+    ...
+    (*sc_pkt).sch_evt = (SC_event_time_type) tc_pkt->data[5];
+    if (!C_ASSERT((*sc_pkt).sch_evt < LAST_EVENTTIME) == true) {
+
+        return SATR_SCHS_RLS_TT_ID_INVLD;
+    }
+    ...
+    if( exec_timeout < MIN_SCH_REP_INTRVL ) { 
+        SYSVIEW_PRINT("SCHS PKT REJECTED LOW REP INTRVL");
+        return SATR_SCHS_TIM_INVLD; }
+    
+    /*extract data from internal TC packet ( app_id )*/
+    (*sc_pkt).app_id = (TC_TM_app_id)tc_pkt->data[offset + 1];
+    if (!C_ASSERT((*sc_pkt).app_id < LAST_APP_ID) == true){
+        return SATR_PKT_ILLEGAL_APPID;
+    }
+    ...
+    if(check_existing((*sc_pkt).app_id, (*sc_pkt).seq_count)){ 
+        SYSVIEW_PRINT("SCHS PKT REJECTED, ALREADY EXISTS");
+        return SATR_SCHS_INTRL_LGC_ERR; }
+    
+    (*sc_pkt).release_time = time;
+    (*sc_pkt).timeout = exec_timeout;
+```
+
+The gates require `sub_schedule_id==1`, `num_of_sch_tc==1`, both interlock ids `==0`, `assmnt_type==1`, `sch_evt` below the event-type limit, an execution timeout above the minimum, `app_id` below 8, a fresh (app_id, seq_count) identity, and the embedded frame's own XOR checksum, version, PUS, security-header, ack and sequence-flag fields; the embedded service type/subtype pair (15/14) is an accepted table entry. The insert path marks the pool slot as taken (`:952-953`) before the copy runs, so the wrapped write executes unconditionally.
 
 ### PoC
 

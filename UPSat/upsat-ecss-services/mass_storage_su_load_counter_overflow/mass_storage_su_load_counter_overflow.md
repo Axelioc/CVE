@@ -26,6 +26,22 @@ f_close(&fp);
 FRESULT f_read (FIL* fp, void* buff, UINT btr, UINT* br);
 ```
 
+`services/mass_storage_service.c:585-595` — the script-length and Fletcher checks:
+
+```c
+if(!C_ASSERT(size == script_len) == true) { return SATR_ERROR; } 
+
+uint16_t sum1 = 0;
+uint16_t sum2 = 0;
+
+for(uint16_t i = 0; i < size; i++) {
+    sum1 = (sum1 + buf[i]) % 255; 
+    sum2 = (sum2 + sum1) % 255;
+}
+
+if(!C_ASSERT(((sum2 << 8) | sum1) == 0) == true)  { return SATR_CRC_ERROR; }
+```
+
 The script-length and Fletcher checks at `mass_storage_service.c:585-595` run after this `f_read()`, so they cannot prevent the oversized count write.
 
 `core/su_mnlp.c:307-313` — script loading calls the mass-storage API with the active script's `file_load_buf`:
@@ -34,7 +50,31 @@ The script-length and Fletcher checks at `mass_storage_service.c:585-595` run af
 res = mass_storage_su_load_api( sid, MNLP_data.su_scripts[(uint8_t) sid - 1].file_load_buf);
 ```
 
-`core/su_mnlp.c:833-844` and `services/mass_storage_service.c:417` — after storing a script, the upload handler invokes `handle_script_upload(sid)`, which calls `su_load_specific_script(sid)`. Thus the same upload command reaches `:569` independently of any later scheduler action.
+`core/su_mnlp.c:833-844` — the upload handler reloads the uploaded script:
+
+```c
+SAT_returnState handle_script_upload(MS_sid sid){
+
+    if(MNLP_data.active_script == sid ){
+        /*if the active script is being updated, requires special handling*/
+        if( MNLP_data.su_state == SU_POWERED_ON){
+            su_power_ctrl(P_OFF);
+            MNLP_data.su_timed_out = (uint8_t) true; /*to break any pending execution*/
+            MNLP_data.su_state = SU_POWERED_OFF;
+        }
+    }
+
+    return su_load_specific_script(sid);
+}
+```
+
+`services/mass_storage_service.c:417` — after a successful store, `mass_storage_storeFile()` invokes that handler for the script stores:
+
+```c
+if(sid <= SU_SCRIPT_7) { handle_script_upload(sid); }
+```
+
+After storing a script, the upload handler invokes `handle_script_upload(sid)`, which calls `su_load_specific_script(sid)`. Thus the same upload command reaches `:569` independently of any later scheduler action.
 
 ### PoC
 

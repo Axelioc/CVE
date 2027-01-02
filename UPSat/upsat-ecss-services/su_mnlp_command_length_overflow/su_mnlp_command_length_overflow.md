@@ -36,7 +36,18 @@ for(uint8_t i = 0; i < script_sequence->len; i++) {
 }
 ```
 
-The valid array indices are 0–254, so the parameter area has room for 253 bytes. With `len = 254`, the last write is `command[255]`. With `len = 255`, the loop runs for `i = 0..254`; its final two writes are `command[255]` and `command[256]`. The subsequent field checks at `core/su_mnlp.c:720-736` do not impose a length bound.
+`core/su_mnlp.c:720-736` — the subsequent field checks:
+
+```c
+if(!C_ASSERT(script_sequence->dt_sec < 59) == true) { return SATR_ERROR; }
+if(!C_ASSERT(script_sequence->dt_min < 59) == true) { return SATR_ERROR; }
+if(!C_ASSERT(script_sequence->cmd_id == SU_OBC_SU_ON_CMD_ID || \
+             script_sequence->cmd_id == SU_OBC_SU_OFF_CMD_ID || \
+             ...
+             script_sequence->cmd_id == SU_OBC_EOT_CMD_ID) == true) { return SATR_ERROR; }
+```
+
+The valid array indices are 0–254, so the parameter area has room for 253 bytes. With `len = 254`, the last write is `command[255]`. With `len = 255`, the loop runs for `i = 0..254`; its final two writes are `command[255]` and `command[256]`. These field checks do not impose a length bound.
 
 `core/su_mnlp.h:185-193` places the script load buffer directly after the sequence header:
 

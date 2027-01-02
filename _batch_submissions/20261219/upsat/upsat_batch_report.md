@@ -85,7 +85,18 @@ for(uint8_t i = 0; i < script_sequence->len; i++) {
 }
 ```
 
-The valid array indices are 0–254, so the parameter area has room for 253 bytes. With `len = 254`, the last write is `command[255]`. With `len = 255`, the loop runs for `i = 0..254`; its final two writes are `command[255]` and `command[256]`. The subsequent field checks at `core/su_mnlp.c:720-736` do not impose a length bound.
+`core/su_mnlp.c:720-736` — the subsequent field checks:
+
+```c
+if(!C_ASSERT(script_sequence->dt_sec < 59) == true) { return SATR_ERROR; }
+if(!C_ASSERT(script_sequence->dt_min < 59) == true) { return SATR_ERROR; }
+if(!C_ASSERT(script_sequence->cmd_id == SU_OBC_SU_ON_CMD_ID || \
+             script_sequence->cmd_id == SU_OBC_SU_OFF_CMD_ID || \
+             ...
+             script_sequence->cmd_id == SU_OBC_EOT_CMD_ID) == true) { return SATR_ERROR; }
+```
+
+The valid array indices are 0–254, so the parameter area has room for 253 bytes. With `len = 254`, the last write is `command[255]`. With `len = 255`, the loop runs for `i = 0..254`; its final two writes are `command[255]` and `command[256]`. These field checks do not impose a length bound.
 
 `core/su_mnlp.h:185-193` places the script load buffer directly after the sequence header:
 
@@ -108,7 +119,7 @@ The script reaches this path through ST[15]/14 upload. The loader accepts the at
 
 #### PoC
 
-The attached `entries/UPSAT-01_su_mnlp_command_length_overflow/poc/inputs/len255_tu.seq.bin` is a 328-byte sequence containing the two management frames and the ST[15]/14 upload frame. Send the three frames in order to the same OBC instance and run the scheduler after the upload, with the timetable entry due. The attached `entries/UPSAT-01_su_mnlp_command_length_overflow/poc/replay_su_next_cmd.c` performs the ECSS framing, parsing, routing and production scheduler calls; `entries/UPSAT-01_su_mnlp_command_length_overflow/poc/build_replay.sh` builds it against the UPSat source tree.
+The attached `entries/UPSAT-01_su_mnlp_command_length_overflow/poc/inputs/len255_tu.seq.bin` is a 328-byte sequence containing the two management frames and the ST[15]/14 upload frame. Send the three frames in order to the same OBC instance and run the scheduler after the upload, with the timetable entry due. The attached `entries/UPSAT-01_su_mnlp_command_length_overflow/poc/replay_su_next_cmd.c` performs the ECSS framing, parsing, routing and production scheduler calls; `entries/UPSAT-01_su_mnlp_command_length_overflow/poc/build_replay.sh` builds it against the UPSat source tree — pass the source tree root as its first argument, or set the `UPSAT_ROOT` environment variable.
 
 From the directory containing `replay_su_next_cmd`:
 
@@ -197,7 +208,22 @@ The explicit `(void *)` cast conceals the pointer-type mismatch from the compile
 res = mass_storage_downlinkFile(sid, tfile, &temp_pkt->data[size + 2], &fsize);
 ```
 
-`services/mass_storage_service.c:182-190` — ST[15] subtype 9 reaches this API after extracting the file number and count. For the reproduced SCHS request, `num=1` satisfies the caller's range check.
+`services/mass_storage_service.c:182-190` — ST[15] subtype 9 reaches this API after extracting the file number and count:
+
+```c
+    } else if(pkt->ser_subtype == TC_MS_DOWNLINK) {
+
+        uint16_t file;
+
+        cnv8_16(&pkt->data[1], &file);
+        uint8_t num = pkt->data[3];
+        for(uint8_t i = 0; i < MAX_F_RETRIES; i++) {
+            if((res = mass_storage_downlink_api(pkt, sid, file, num)) != SATRF_LOCKED) { break; }
+            HAL_sys_delay(1);
+        }
+```
+
+For the reproduced SCHS request, `num=1` satisfies the caller's range check.
 
 #### PoC
 
@@ -267,6 +293,22 @@ f_close(&fp);
 FRESULT f_read (FIL* fp, void* buff, UINT btr, UINT* br);
 ```
 
+`services/mass_storage_service.c:585-595` — the script-length and Fletcher checks:
+
+```c
+if(!C_ASSERT(size == script_len) == true) { return SATR_ERROR; } 
+
+uint16_t sum1 = 0;
+uint16_t sum2 = 0;
+
+for(uint16_t i = 0; i < size; i++) {
+    sum1 = (sum1 + buf[i]) % 255; 
+    sum2 = (sum2 + sum1) % 255;
+}
+
+if(!C_ASSERT(((sum2 << 8) | sum1) == 0) == true)  { return SATR_CRC_ERROR; }
+```
+
 The script-length and Fletcher checks at `mass_storage_service.c:585-595` run after this `f_read()`, so they cannot prevent the oversized count write.
 
 `core/su_mnlp.c:307-313` — script loading calls the mass-storage API with the active script's `file_load_buf`:
@@ -275,7 +317,31 @@ The script-length and Fletcher checks at `mass_storage_service.c:585-595` run af
 res = mass_storage_su_load_api( sid, MNLP_data.su_scripts[(uint8_t) sid - 1].file_load_buf);
 ```
 
-`core/su_mnlp.c:833-844` and `services/mass_storage_service.c:417` — after storing a script, the upload handler invokes `handle_script_upload(sid)`, which calls `su_load_specific_script(sid)`. Thus the same upload command reaches `:569` independently of any later scheduler action.
+`core/su_mnlp.c:833-844` — the upload handler reloads the uploaded script:
+
+```c
+SAT_returnState handle_script_upload(MS_sid sid){
+
+    if(MNLP_data.active_script == sid ){
+        /*if the active script is being updated, requires special handling*/
+        if( MNLP_data.su_state == SU_POWERED_ON){
+            su_power_ctrl(P_OFF);
+            MNLP_data.su_timed_out = (uint8_t) true; /*to break any pending execution*/
+            MNLP_data.su_state = SU_POWERED_OFF;
+        }
+    }
+
+    return su_load_specific_script(sid);
+}
+```
+
+`services/mass_storage_service.c:417` — after a successful store, `mass_storage_storeFile()` invokes that handler for the script stores:
+
+```c
+if(sid <= SU_SCRIPT_7) { handle_script_upload(sid); }
+```
+
+After storing a script, the upload handler invokes `handle_script_upload(sid)`, which calls `su_load_specific_script(sid)`. Thus the same upload command reaches `:569` independently of any later scheduler action.
 
 #### PoC
 
@@ -347,7 +413,29 @@ f_close(&fp);
 FRESULT f_read (FIL* fp, void* buff, UINT btr, UINT* br);
 ```
 
-`services/scheduling_service.c:149-150` and `:606-615` — ST[11] subtype 22 calls `scheduling_service_load_schedules()`, which calls `mass_storage_schedule_load_api()` for each stored schedule. The first record, `s=0`, reaches `:619` after the file opens and before any record-length validation in the caller.
+`services/scheduling_service.c:149-150` — ST[11] subtype 22 calls `scheduling_service_load_schedules()`:
+
+```c
+        case SCHS_LOAD_SCHEDULES: /*Load TCs from permanent storage*/
+            exec_state = scheduling_service_load_schedules();
+```
+
+`services/scheduling_service.c:606-615` — the loader calls `mass_storage_schedule_load_api()` for each stored schedule:
+
+```c
+SAT_returnState scheduling_service_load_schedules(){
+
+    SAT_returnState state = SATR_ERROR;
+    
+    for(uint8_t s=0;s<SC_MAX_STORED_SCHEDULES;s++){
+
+        memset(sche_tc_buffer,0x00,MAX_PKT_LEN+14+1);
+        state = mass_storage_schedule_load_api(SCHS, s, sche_tc_buffer);
+
+        if( state == SATR_OK){
+```
+
+The first record, `s=0`, reaches `:619` after the file opens and before any record-length validation in the caller.
 
 #### PoC
 
@@ -432,7 +520,26 @@ for(uint16_t i = 0; i < size; i++) {
 if(!C_ASSERT(((sum2 << 8) | sum1) == 0) == true)  { return SATR_CRC_ERROR; }
 ```
 
-`core/su_mnlp.h:186-193` — the scanned destination storage is `file_load_buf[SU_MAX_FILE_SIZE]`, with `SU_MAX_FILE_SIZE` equal to 2048.
+`core/su_mnlp.h:186-193` — the scanned destination storage is `file_load_buf[SU_MAX_FILE_SIZE]`:
+
+```c
+typedef struct{
+    science_unit_script_header scr_header;
+    science_unit_script_time_table tt_header;
+    science_unit_script_sequence seq_header;
+    uint8_t file_load_buf[SU_MAX_FILE_SIZE];    /*where the data will be kept after loading*/
+    uint8_t valid_str;  /*a script is valid_str(uctural) if it have passed the checksums checks*/
+    uint8_t valid_logi; /*a script is valid_logi(cal) if it is to be scheduled for execution by su scheduler*/
+}science_unit_script_inst;
+```
+
+`core/su_mnlp.h:16` — `SU_MAX_FILE_SIZE` is 2048:
+
+```c
+#define SU_MAX_FILE_SIZE 2048
+```
+
+The scanned destination storage is `file_load_buf[SU_MAX_FILE_SIZE]`, with `SU_MAX_FILE_SIZE` equal to 2048.
 
 #### PoC
 
@@ -510,7 +617,60 @@ uint8_t innerd_tc_data[SC_MAX_STORED_SCHEDULES][MAX_PKT_LEN];
 uint8_t sche_tc_buffer[MAX_PKT_LEN+14+1];
 ```
 
-`services/mass_storage_service.c:600-631` — `mass_storage_schedule_load_api()` reads the selected SCHS record into that buffer. The copy loop does not use the returned record size as a bound.
+`services/mass_storage_service.c:600-631` — `mass_storage_schedule_load_api()` reads the selected SCHS record into that buffer:
+
+```c
+SAT_returnState mass_storage_schedule_load_api(MS_sid sid, uint32_t sch_number, uint8_t *buf) {
+
+    FIL fp;
+    FRESULT res;
+    uint8_t path[MS_MAX_PATH];
+    uint16_t size = 0;
+
+    if(!C_ASSERT(MS_data.enabled == true) == true) { return SATR_SD_DISABLED; }
+    if(!C_ASSERT( sid == SCHS) == true) { return SATR_INV_STORE_ID; }
+    if(!C_ASSERT( sch_number <= 14 ) == true) { return SATR_INV_STORE_ID; }
+    
+    snprintf((char*)path, MS_MAX_PATH, "%s//%d", MS_SCHS, sch_number);
+    
+    for(uint8_t i = 0; i < MAX_F_RETRIES; i++) {
+        res = f_open(&fp, (char*)path, FA_OPEN_EXISTING | FA_READ); //!= FR_OK) { MS_ERR(res);}
+        if(res != FR_OK) { 
+            HAL_sys_delay(1);
+            continue;
+        }        
+        res = f_read(&fp, buf, MS_MAX_SU_FILE_SIZE, (void *)&size);
+        f_close(&fp);
+        if(res == FR_OK) {
+            break;
+        }
+        HAL_sys_delay(1);
+    }
+    
+    if(res != FR_OK)    { MS_ERR(res); }
+    else if(size == 0)  { return SATR_ERROR; } 
+    
+    return SATR_OK;
+}
+```
+
+The copy loop does not use the returned record size as a bound.
+
+`services/scheduling_service.c:670-680` — the XOR verification:
+
+```c
+uint8_t l_chk = sche_tc_buffer[f_s];
+
+uint8_t chk = 0;
+for(uint16_t l=0;l<f_s-1;l++){
+    chk = chk ^ sche_tc_buffer[l];
+}
+
+if( l_chk == chk && chk!= 0x0 ){
+    sch_mem_pool.sc_mem_array[s].pos_taken = true;
+    sch_mem_pool.sc_mem_array[s].enabled = true;
+}
+```
 
 The XOR verification at `scheduling_service.c:670-680` runs after the payload copy, so an invalid checksum cannot prevent the out-of-bounds accesses.
 
@@ -592,7 +752,16 @@ uint8_t command[255];
 
 When `o=255`, the expression `s_seq.command[o]` accesses one element past the valid indices 0–254. Incrementing the `uint8_t` index wraps it to 0. For any `spacket->len >= 256`, every subsequent comparison `o < spacket->len` remains true, and the loop cycles through 0–255. The out-of-bounds access therefore repeats at the same boundary position rather than advancing to sequentially higher indices.
 
-`platform/obc/obc.c:98-100` — ST[18] subtypes 4–14 are routed to `su_nmlp_app` after ordinary packet-length consistency checks. No maximum service-data length check prevents a packet of 256 bytes or more from reaching the copy.
+`platform/obc/obc.c:98-100` — ST[18] packets are routed to `su_nmlp_app`:
+
+```c
+}else if(id == SYSTEM_APP_ID && pkt->ser_type == TC_SU_MNLP_SERVICE) {
+    ...
+    res = su_nmlp_app(pkt);
+}
+```
+
+Subtypes 4–14 are handled after ordinary packet-length consistency checks. No maximum service-data length check prevents a packet of 256 bytes or more from reaching the copy.
 
 #### PoC
 
@@ -676,7 +845,49 @@ SAT_returnState mass_storage_delete_api(MS_sid sid, uint16_t to, MS_mode mode) {
 
 The dereference occurs before the later `to <= files_num` assertion, so `to=0` does not avoid it. No existing photo or nonzero deletion count is required.
 
-`services/mass_storage_service.c:127-163` — the ST[15] delete branch extracts `sid`, `to` and `mode` from the command payload and calls `mass_storage_delete_api()`. `FOTOS` is 12, and the reproduced mode value 1 is not `DELETE_ALL` (7).
+`services/mass_storage_service.c:127-163` — the ST[15] delete branch extracts `sid`, `to` and `mode` from the command payload and calls `mass_storage_delete_api()`:
+
+```c
+    } else if(pkt->ser_subtype == TC_MS_DELETE) {
+
+        trace_MS_DEL_START();
+
+        uint16_t to;
+        MS_mode mode;
+        mode = pkt->data[1];
+
+        if(sid <= SU_SCRIPT_7) {
+
+            for(uint8_t i = 0; i < MAX_F_RETRIES; i++) {
+                if((res = mass_storage_delete_su_scr(sid)) != SATRF_LOCKED) { break; }
+                HAL_sys_delay(1);
+            }
+
+        } else if(mode == HARD_DELETE) {
+
+            if(sid == SRAM) {
+                res = sram_hard_delete();
+            } else {
+                for(uint8_t i = 0; i < MAX_F_RETRIES; i++) {
+                    if((res = mass_storage_hard_delete(sid)) != SATRF_LOCKED) { break; }
+                    HAL_sys_delay(1);
+                }
+            }
+        } else if(mode == FATFS_RESET) {
+
+            res = mass_storage_FATFS_RESET();
+
+        } else {
+
+
+            cnv8_16(&pkt->data[2], &to);
+
+            res = mass_storage_delete_api(sid, to, mode);
+
+        }
+```
+
+`FOTOS` is 12, and the reproduced mode value 1 is not `DELETE_ALL` (7).
 
 #### PoC
 
@@ -760,7 +971,56 @@ The resulting range calculation is `51 + 146 = 197`. The copy reads source indic
 
 Immediately before the copy, `size` is 51. The destination write therefore covers `pkt->data[51]` through `pkt->data[196]`, and `pkt->len` becomes 197.
 
-`services/housekeeping_service.c:13-30,44-49,65-70` — ST[3] subtype 21 enters `hk_app()`, which takes the subsystem identifier from `pkt->data[0]`, allocates a response packet, and calls `hk_crt_pkt_TM()` without enabling periodic housekeeping first. The value 5 selects `EXT_WOD_REP`.
+`services/housekeeping_service.c:13-30` — ST[3] subtype 21 enters `hk_app()`, which takes the subsystem identifier from `pkt->data[0]`:
+
+```c
+SAT_returnState hk_app(tc_tm_pkt *pkt) {
+
+    if(!C_ASSERT(pkt != NULL && pkt->data != NULL) == true) { return SATR_ERROR; }
+    if(!C_ASSERT(pkt->ser_subtype == TC_HK_REPORT_PARAMETERS ||
+                 pkt->ser_subtype == TM_HK_PARAMETERS_REPORT) == true) {return SATR_ERROR; }
+
+    if(pkt->ser_subtype == TC_HK_REPORT_PARAMETERS) {
+
+        tc_tm_pkt *temp_pkt = 0;
+        HK_struct_id sid = (HK_struct_id)pkt->data[0];
+
+        hk_crt_empty_pkt_TM(&temp_pkt, (TC_TM_app_id)pkt->dest_id, sid);
+
+        if(!C_ASSERT(temp_pkt != NULL) == true) {
+            return SATR_ERROR;
+        }
+
+        route_pkt(temp_pkt);
+
+    } else if(pkt->ser_subtype == TM_HK_PARAMETERS_REPORT) {
+        ...
+    }
+```
+
+`services/housekeeping_service.c:44-49` and `:65-70` — `hk_app()` allocates a response packet and calls `hk_crt_pkt_TM()` without enabling periodic housekeeping first:
+
+```c
+SAT_returnState hk_crt_empty_pkt_TM(tc_tm_pkt **pkt, const TC_TM_app_id app_id, const HK_struct_id sid) {
+
+    *pkt = get_pkt(PKT_NORMAL);
+    if(!C_ASSERT(*pkt != NULL) == true) { return SATR_ERROR; }
+
+    hk_crt_pkt_TM(*pkt, app_id, sid);
+    return SATR_OK;
+}
+
+SAT_returnState hk_crt_pkt_TM(tc_tm_pkt *pkt, const TC_TM_app_id app_id, const HK_struct_id sid) {
+
+    hk_report_parameters(sid, pkt);
+
+    crt_pkt(pkt, (TC_TM_app_id)SYSTEM_APP_ID, TM, TC_ACK_NO, TC_HOUSEKEEPING_SERVICE, TM_HK_PARAMETERS_REPORT, app_id);
+
+    return SATR_OK;
+}
+```
+
+The value 5 selects `EXT_WOD_REP`.
 
 #### PoC
 

@@ -50,6 +50,36 @@ CCP_CmdRet Cmd_CA_REGISTER_CMD(const CommonCmdPacket* packet)
   command_analyze_.cmd_table[cmd_code].cmd_func = (CCP_CmdRet (*)(const CommonCmdPacket*))cmd_func;
 ```
 
+`src_core/TlmCmd/command_analyze.h:69-83` — the dispatch-table element and the command table declaration:
+
+```c
+typedef struct
+{
+  CCP_CmdRet (*cmd_func)(const CommonCmdPacket*);                           //!< コマンドとなる関数
+  CA_PackedParamSizeInfo param_size_infos[(CA_MAX_CMD_PARAM_NUM + 1) / 2];  //!< パラメタサイズ情報
+} CA_CmdInfo;
+
+/**
+ * @struct CommandAnalyze
+ * @brief  CommandAnalyze の Info 構造体
+ */
+typedef struct
+{
+  CA_CmdInfo cmd_table[CA_MAX_CMDS];  //!< コマンドテーブル
+  uint8_t tlm_page_no;                //!< テレメで使うページ数
+} CommandAnalyze;
+```
+
+`src_user/Settings/TlmCmd/command_analyze_params.h:13-17` — the table size override in this configuration:
+
+```c
+#define CA_TLM_PAGE_SIZE (16)
+// コマンドテーブルページ数
+#define CA_TLM_PAGE_MAX (18)
+// コマンドテーブルサイズ
+#define CA_MAX_CMDS (CA_TLM_PAGE_SIZE * CA_TLM_PAGE_MAX)
+```
+
 `cmd_code` is the first 16-bit parameter and `cmd_func` the following 32-bit parameter, both decoded in network byte order. The length gate (:202) fixes the parameter layout at 6 + (CA_MAX_CMD_PARAM_NUM + 1) / 2 = 9 bytes. The target table is `CA_CmdInfo cmd_table[CA_MAX_CMDS];` (`src_core/TlmCmd/command_analyze.h:81`), whose `cmd_func` member is a `CCP_CmdRet (*)(const CommonCmdPacket*)` function pointer; `CA_MAX_CMDS` is overridden to 16 * 18 = 288 by `src_user/Settings/TlmCmd/command_analyze_params.h:13-17`. The bound check (:207) therefore limits only the table index — the address stored into the slot (:214) is the raw 32-bit parameter. The comment at :213 states the handler is a low-level command that intentionally performs no assertion: the dynamic registration interface is by design, and the defect is that this interface accepts registrations from the ground telecommand interface without a trusted-registration constraint, so any ground-originated packet can rewrite an arbitrary in-range dispatch entry with an arbitrary 32-bit value. The upstream CMD_DB likewise declares the command only as `コマンド登録コマンド` (a command-registration command).
 
 `src_core/TlmCmd/command_analyze.c:70-82` — dispatch reads the slot back and calls through it:
@@ -68,6 +98,48 @@ CCP_CmdRet Cmd_CA_REGISTER_CMD(const CommonCmdPacket* packet)
 
     return cmd_func(packet);
   }
+```
+
+`src_core/TlmCmd/packet_handler.c:239-243` — a command addressed to this OBC is passed to `CA_execute_cmd()`:
+
+```c
+  if (CCP_get_apid(packet) == CCP_APID_TO_ME)
+  {
+    // 自分宛てのコマンドの場合は対応処理を呼び出し。
+    return CA_execute_cmd(packet);
+  }
+```
+
+`src_core/TlmCmd/command_analyze.c:56-69` — the entry code-range check, before the slot is read:
+
+```c
+CCP_CmdRet CA_execute_cmd(const CommonCmdPacket* packet)
+{
+  CMD_CODE cmd_code = CCP_get_id(packet);
+  CCP_CmdRet (*cmd_func)(const CommonCmdPacket*) = NULL;
+
+  if (cmd_code >= CA_MAX_CMDS)
+  {
+    EL_record_event((EL_GROUP)EL_CORE_GROUP_COMMAND_ANALYZE,
+                    CA_EL_LOCAL_ID_ILLEGAL_CMD_CODE,
+                    EL_ERROR_LEVEL_LOW,
+                    (uint32_t)cmd_code);
+    return CCP_make_cmd_ret(CCP_EXEC_CMD_NOT_DEFINED, CA_MAX_CMDS);
+  }
+```
+
+`src_core/TlmCmd/command_analyze.h:55-63` — the parameter-size enum, where zero encodes `CA_PARAM_SIZE_TYPE_NONE`:
+
+```c
+typedef enum
+{
+  CA_PARAM_SIZE_TYPE_NONE = 0,    //!< パラメタなし
+  CA_PARAM_SIZE_TYPE_1BYTE,       //!< 1 byte
+  CA_PARAM_SIZE_TYPE_2BYTE,       //!< 2 byte
+  CA_PARAM_SIZE_TYPE_4BYTE,       //!< 4 byte
+  CA_PARAM_SIZE_TYPE_8BYTE,       //!< 8 byte
+  CA_PARAM_SIZE_TYPE_RAW = 0xf    //!< RAW パラメタ
+} CA_PARAM_SIZE_TYPE;
 ```
 
 Ground-originated telecommand packets reach `CA_execute_cmd()` through `PH_dispatch_command()` (`src_core/TlmCmd/packet_handler.c:242`). The entry bound check (:61) only rejects `cmd_code >= CA_MAX_CMDS`, which the injected code 256 satisfies; the non-NULL test (:72) passes for any nonzero injected value; and the parameter-length check passes because the registration frame supplies all-zero `param_size_infos`, which store `CA_PARAM_SIZE_TYPE_NONE` (`src_core/TlmCmd/command_analyze.h:57`) for every parameter slot, so a zero-length invocation is accepted. The chain is complete: two telecommand frames rewrite an arbitrary in-range dispatch entry with an arbitrary 32-bit value and immediately invoke it as a function pointer.

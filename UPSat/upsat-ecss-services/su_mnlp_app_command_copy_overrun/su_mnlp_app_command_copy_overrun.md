@@ -39,7 +39,16 @@ uint8_t command[255];
 
 When `o=255`, the expression `s_seq.command[o]` accesses one element past the valid indices 0–254. Incrementing the `uint8_t` index wraps it to 0. For any `spacket->len >= 256`, every subsequent comparison `o < spacket->len` remains true, and the loop cycles through 0–255. The out-of-bounds access therefore repeats at the same boundary position rather than advancing to sequentially higher indices.
 
-`platform/obc/obc.c:98-100` — ST[18] subtypes 4–14 are routed to `su_nmlp_app` after ordinary packet-length consistency checks. No maximum service-data length check prevents a packet of 256 bytes or more from reaching the copy.
+`platform/obc/obc.c:98-100` — ST[18] packets are routed to `su_nmlp_app`:
+
+```c
+}else if(id == SYSTEM_APP_ID && pkt->ser_type == TC_SU_MNLP_SERVICE) {
+    ...
+    res = su_nmlp_app(pkt);
+}
+```
+
+Subtypes 4–14 are handled after ordinary packet-length consistency checks. No maximum service-data length check prevents a packet of 256 bytes or more from reaching the copy.
 
 ### PoC
 
