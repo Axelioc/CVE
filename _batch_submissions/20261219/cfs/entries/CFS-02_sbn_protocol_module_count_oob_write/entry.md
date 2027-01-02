@@ -1,8 +1,8 @@
 ### Overview
 
-- Vendor : NASA Core Flight System
-- Product : cFS Software Bus Network application
-- Version : cFS v7.0.2-rc1, SBN as bundled
+- Vendor : NASA
+- Product : core Flight System (cFS) / SBN
+- Version : cFS v7.0.2-rc1 (commit 63b6f8d)
 - Vulnerability Class : Out-of-bounds Write (CWE-787)
 
 ### Description

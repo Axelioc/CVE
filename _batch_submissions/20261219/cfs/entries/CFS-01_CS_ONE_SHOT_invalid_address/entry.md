@@ -1,8 +1,8 @@
 ### Overview
 
-- Vendor : NASA Core Flight System
-- Product : cFS Checksum application
-- Version : v7.0.2-rc1, commit 63b6f8d
+- Vendor : NASA
+- Product : core Flight System (cFS) / CS
+- Version : cFS v7.0.2-rc1 (commit 63b6f8d)
 - Vulnerability Class : Improper Input Validation (CWE-20)
 
 ### Description

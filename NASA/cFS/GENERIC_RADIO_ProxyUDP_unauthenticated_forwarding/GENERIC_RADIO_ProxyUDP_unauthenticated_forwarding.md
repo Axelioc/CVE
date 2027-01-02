@@ -1,8 +1,8 @@
 ### Overview
 
-- Vendor : NASA core Flight System (nasa-itc)
-- Product : cFS generic_radio application
-- Version : commit a77a718 (the affected function is unchanged at the repository HEAD as of 2026-12-26)
+- Vendor : NASA
+- Product : core Flight System (cFS) / generic_radio
+- Version : commit a77a718
 - Vulnerability Class : Missing Authorization (CWE-862); Insufficient Verification of Data Authenticity (CWE-345); Improper Input Validation (CWE-20)
 
 ### Description

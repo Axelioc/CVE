@@ -1,7 +1,7 @@
 ### Overview
 
-- Vendor : NASA Core Flight System
-- Product : NASA cFS
+- Vendor : NASA
+- Product : core Flight System (cFS)
 - Entries : 2 independent vulnerability entries
 
 ### Entry index
@@ -17,9 +17,9 @@ Standalone entry and attachments: `entries/CFS-01_CS_ONE_SHOT_invalid_address/`.
 
 #### Overview
 
-- Vendor : NASA Core Flight System
-- Product : cFS Checksum application
-- Version : v7.0.2-rc1, commit 63b6f8d
+- Vendor : NASA
+- Product : core Flight System (cFS) / CS
+- Version : cFS v7.0.2-rc1 (commit 63b6f8d)
 - Vulnerability Class : Improper Input Validation (CWE-20)
 
 #### Description
@@ -147,9 +147,9 @@ Standalone entry and attachments: `entries/CFS-02_sbn_protocol_module_count_oob_
 
 #### Overview
 
-- Vendor : NASA Core Flight System
-- Product : cFS Software Bus Network application
-- Version : cFS v7.0.2-rc1, SBN as bundled
+- Vendor : NASA
+- Product : core Flight System (cFS) / SBN
+- Version : cFS v7.0.2-rc1 (commit 63b6f8d)
 - Vulnerability Class : Out-of-bounds Write (CWE-787)
 
 #### Description
